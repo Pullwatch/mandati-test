@@ -19,6 +19,7 @@ import type { Load, PaymentRow, WalletModel } from "./live.ts";
 import { HOME, MORE_ITEMS, backOf, featureOnScreen, isTabId, openFrom, sameView, searchFor } from "./nav.ts";
 import type { TabId, View } from "./nav.ts";
 import { useLoad } from "./useLoad.ts";
+import { PullIndicator, usePullToRefresh } from "./PullToRefresh.tsx";
 import { AuditScreen } from "./AuditScreen.tsx";
 import { VaultScreen } from "./VaultScreen.tsx";
 import { DemoPanelScreen } from "./DemoPanelScreen.tsx";
@@ -60,12 +61,14 @@ export function PhoneApp({ initialView, mandateParam }: { initialView: View; man
 
   // undefined until the browser session has been read (after mount), so the server render shows "loading".
   const [mandateId, setMandateId] = useState<string | null | undefined>(urlMandate ?? undefined);
+  const readSession = useCallback(() => {
+    if (!urlMandate) setMandateId(resolveMandateId(undefined, sessionMandate()));
+  }, [urlMandate]);
   useEffect(() => {
     if (urlMandate) return;
-    const read = () => setMandateId(resolveMandateId(undefined, sessionMandate()));
-    read();
-    return subscribeSession(read);
-  }, [urlMandate]);
+    readSession();
+    return subscribeSession(readSession);
+  }, [urlMandate, readSession]);
 
   const [wallet, retryWallet] = useLoad<WalletModel>(
     isReady("mandate") && mandateId ? mandateId : null,
@@ -148,9 +151,17 @@ export function PhoneApp({ initialView, mandateParam }: { initialView: View; man
         ? { kind: "demo", note: "No mandate connected. Sign one in the wallet app." }
         : { kind: "live", load: wallet ?? { state: "loading" } };
 
+  // Pull down on Home: re-read the wallet (and which mandate this browser has).
+  const onHome = view.tab === "home" && view.feature === null;
+  const pull = usePullToRefresh(scroller, onHome, () => {
+    readSession();
+    retryWallet();
+  });
+
   return (
     <div className="ph-app">
       <div className="ph-scroll" ref={scroller}>
+        {onHome ? <PullIndicator state={pull} /> : null}
         <Screen
           view={view}
           wallet={walletState}

@@ -37,7 +37,26 @@ function StatusBar() {
   );
 }
 
+// No zoom: iOS Safari ignores user-scalable=no, so pinch gestures are cancelled here too.
+function useNoPinchZoom() {
+  useEffect(() => {
+    const stop = (e: Event) => e.preventDefault();
+    const twoFingers = (e: TouchEvent) => {
+      if (e.touches.length > 1 && e.cancelable) e.preventDefault();
+    };
+    document.addEventListener("gesturestart", stop);
+    document.addEventListener("gesturechange", stop);
+    document.addEventListener("touchmove", twoFingers, { passive: false });
+    return () => {
+      document.removeEventListener("gesturestart", stop);
+      document.removeEventListener("gesturechange", stop);
+      document.removeEventListener("touchmove", twoFingers);
+    };
+  }, []);
+}
+
 export function PhoneFrame({ children }: { children: ReactNode }) {
+  useNoPinchZoom();
   return (
     // Empty touchstart listener: lets iOS Safari apply :active, so every tap shows the pressed state.
     <div className="ph-stage" onTouchStart={() => {}}>

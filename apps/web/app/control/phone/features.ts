@@ -7,7 +7,7 @@ export type FeatureId = (typeof FEATURE_IDS)[number];
 export const FEATURES: Readonly<Record<FeatureId, FeatureStatus>> = Object.freeze({
   mandate: "ready", // wallet card + Mandate screen: GET /mandates/:id
   payments: "ready", // Payments tab: GET /orders?mandateId=
-  approvals: "under_development",
+  approvals: "ready", // Approvals tab: read-only list, decided in Telegram
   vault: "under_development",
   audit: "under_development",
   demoPanel: "under_development",

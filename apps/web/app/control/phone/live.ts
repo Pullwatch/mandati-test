@@ -18,11 +18,14 @@ export function resolveMandateId(param: unknown, sessionMandate: { id: string; s
   return null;
 }
 
-export function describeError(e: unknown, what: "mandate" | "payments"): string {
+export function describeError(e: unknown, what: "mandate" | "payments" | "approvals"): string {
   if (e instanceof ServiceError) {
     if (e.kind === "down") return e.code === "SERVICE_TIMEOUT" ? "The Gateway did not answer in time." : "The Gateway is not reachable.";
     if (e.kind === "shape") return "The Gateway sent an unexpected response.";
-    if (e.status === 404) return what === "mandate" ? "This mandate is not known to the Gateway." : "No payments found for this mandate.";
+    if (e.status === 404) {
+      if (what === "mandate") return "This mandate is not known to the Gateway.";
+      return what === "approvals" ? "An approval was not found on the Gateway." : "No payments found for this mandate.";
+    }
     return `The Gateway refused the request (${e.code}).`;
   }
   return "Something went wrong.";

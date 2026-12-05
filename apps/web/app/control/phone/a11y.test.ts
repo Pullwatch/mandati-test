@@ -41,7 +41,7 @@ before(async () => {
   const { PhoneApp } = (await import(pathToFileURL(path.join(outDir, "PhoneApp.mjs")).href)) as { PhoneApp: ComponentType<{ initialView: View }> };
   render = (view) => renderToStaticMarkup(createElement(PhoneFrame, null, createElement(PhoneApp, { initialView: view })));
   const mods = new Map<string, Record<string, ComponentType<Record<string, unknown>>>>();
-  for (const f of ["HomeScreen", "WalletCard", "PaymentsScreen", "MandateScreen"]) mods.set(f, await import(pathToFileURL(path.join(outDir, `${f}.mjs`)).href));
+  for (const f of ["HomeScreen", "WalletCard", "PaymentsScreen", "MandateScreen", "ApprovalsScreen"]) mods.set(f, await import(pathToFileURL(path.join(outDir, `${f}.mjs`)).href));
   el = (file, name, props) => renderToStaticMarkup(createElement(PhoneFrame, null, createElement(mods.get(file)![name], props)));
 });
 
@@ -204,4 +204,42 @@ test("mandate screen: details when loaded; loading, error, none; Back always nam
     assertNamed(h, `mandate ${JSON.stringify(load)?.slice(0, 20)}`);
     assert.match(h, /<button\b[^>]*aria-label="Back"/);
   }
+});
+
+const apr = (id: string, status: "pending" | "approved" | "denied", result: string | null) => ({
+  id, orderId: "ord_x", merchant: "Kutaisi pharmacy", amount: "94.30 ₾", reasons: ["Above your approval limit"], status,
+  createdAt: "2026-12-05T09:21:00.000Z", expiresAt: "2026-12-05T09:36:00.000Z", decidedAt: status === "pending" ? null : "2026-12-05T09:25:00.000Z",
+  result, label: `Kutaisi pharmacy, 94.30 ₾, ${result ?? "waiting for your approval"}`,
+});
+
+test("approvals: pending cards point to Telegram, decided cards show the result; every control named", () => {
+  const data = [apr("apr_p", "pending", null), apr("apr_d", "approved", "Approved · payment on hold")];
+  const html = el("ApprovalsScreen", "ApprovalsScreen", { polled: { load: { state: "ok", data }, stale: null, refreshing: false }, onRefresh: noop });
+  assertNamed(html, "approvals list");
+  assert.match(html, /<button\b[^>]*aria-label="Approve in Telegram: Kutaisi pharmacy 94\.30 ₾"/);
+  assert.match(html, /<button\b[^>]*aria-label="Deny in Telegram: Kutaisi pharmacy 94\.30 ₾"/);
+  assert.equal((html.match(/Approve in Telegram:/g) ?? []).length, 1, "only the pending card has actions");
+  assert.match(html, /Approved · payment on hold/);
+  assert.equal((html.match(/aria-label="Hide card: /g) ?? []).length, 2, "every card can be hidden without swiping");
+  assert.match(html, /Waiting \(1\)/);
+  assert.match(html, /<button\b[^>]*aria-label="Refresh approvals"/);
+});
+
+test("approvals: loading, error, stale, empty and no-mandate states", () => {
+  const states: Record<string, unknown> = {
+    loading: { load: { state: "loading" }, stale: null, refreshing: true },
+    error: { load: { state: "error", message: "The Gateway is not reachable." }, stale: null, refreshing: false },
+    stale: { load: { state: "ok", data: [apr("apr_p", "pending", null)] }, stale: "The Gateway is not reachable.", refreshing: false },
+    empty: { load: { state: "ok", data: [] }, stale: null, refreshing: false },
+    none: null,
+  };
+  const html = Object.fromEntries(Object.entries(states).map(([k, polled]) => [k, el("ApprovalsScreen", "ApprovalsScreen", { polled, onRefresh: noop })]));
+  for (const [k, h] of Object.entries(html)) assertNamed(h, `approvals ${k}`);
+  assert.match(html.loading, /role="status" aria-busy="true"/);
+  assert.match(html.error, /role="alert">The Gateway is not reachable\./);
+  assert.match(html.error, /aria-label="Retry"/);
+  assert.match(html.stale, /Could not refresh: The Gateway is not reachable\. Showing the last list\./);
+  assert.match(html.stale, /Kutaisi pharmacy/);
+  assert.match(html.empty, /Nothing to approve/);
+  assert.match(html.none, /No mandate connected/);
 });

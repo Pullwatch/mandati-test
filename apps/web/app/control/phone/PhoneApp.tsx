@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createClient } from "../../../lib/api.ts";
 import { getSession, subscribeSession } from "../../../lib/session.ts";
+import { ApprovalsScreen } from "./ApprovalsScreen.tsx";
 import { HomeScreen } from "./HomeScreen.tsx";
 import { ListScreen } from "./ListScreen.tsx";
 import { MandateScreen } from "./MandateScreen.tsx";
@@ -18,8 +19,13 @@ import type { Load, PaymentRow, WalletModel } from "./live.ts";
 import { HOME, MORE_ITEMS, backOf, featureOnScreen, isTabId, openFrom, sameView, searchFor } from "./nav.ts";
 import type { TabId, View } from "./nav.ts";
 import { useLoad } from "./useLoad.ts";
+import { usePoll } from "./usePoll.ts";
+import type { Polled } from "./usePoll.ts";
+import { loadApprovals } from "./approvals.ts";
+import type { ApprovalItem } from "./approvals.ts";
 
 const client = createClient();
+const APPROVALS_POLL_MS = 4_000;
 
 type Entry = { ph: true; view: View; prev: View | null };
 
@@ -62,6 +68,14 @@ export function PhoneApp({ initialView, mandateParam }: { initialView: View; man
   const [payments, retryPayments] = useLoad<PaymentRow[]>(
     isReady("payments") && mandateId && onPayments ? `${mandateId}#${visit}` : null,
     () => loadPayments(client, mandateId as string),
+  );
+
+  // Approvals poll while the tab is open, so a decision made in Telegram shows up here.
+  const onApprovals = featureOnScreen(view) === "approvals";
+  const [approvals, refreshApprovals] = usePoll<ApprovalItem[]>(
+    isReady("approvals") && mandateId && onApprovals ? mandateId : null,
+    () => loadApprovals(client, mandateId as string),
+    APPROVALS_POLL_MS,
   );
 
   const urlFor = useCallback(
@@ -122,6 +136,8 @@ export function PhoneApp({ initialView, mandateParam }: { initialView: View; man
           wallet={walletState}
           mandateLoad={mandateId === undefined ? { state: "loading" } : wallet}
           payments={mandateId === undefined ? { state: "loading" } : payments}
+          approvals={mandateId === undefined ? { load: { state: "loading" }, stale: null, refreshing: true } : approvals}
+          onRefreshApprovals={refreshApprovals}
           onOpen={(f) => go(openFrom(view.tab, f))}
           onBack={back}
           onRetryWallet={retryWallet}
@@ -138,6 +154,8 @@ function Screen(p: {
   wallet: WalletState;
   mandateLoad: Load<WalletModel> | null;
   payments: Load<PaymentRow[]> | null;
+  approvals: Polled<ApprovalItem[]> | null;
+  onRefreshApprovals: () => void;
   onOpen: (f: FeatureId) => void;
   onBack: () => void;
   onRetryWallet: () => void;
@@ -146,6 +164,7 @@ function Screen(p: {
   const feature = featureOnScreen(p.view);
   if (feature === "mandate" && isReady("mandate")) return <MandateScreen load={p.mandateLoad} onBack={p.onBack} onRetry={p.onRetryWallet} />;
   if (feature === "payments" && isReady("payments")) return <PaymentsScreen load={p.payments} onRetry={p.onRetryPayments} />;
+  if (feature === "approvals" && isReady("approvals")) return <ApprovalsScreen polled={p.approvals} onRefresh={p.onRefreshApprovals} />;
   if (feature) return <UnderDevelopment feature={feature} onBack={p.onBack} />;
   if (p.view.tab === "more") return <ListScreen title="More" items={MORE_ITEMS} onOpen={p.onOpen} />;
   return <HomeScreen wallet={p.wallet} onOpen={p.onOpen} onRetryWallet={p.onRetryWallet} />;

@@ -16,7 +16,7 @@ export function UnderDevelopment({ feature, onBack }: { feature: FeatureId; onBa
       </header>
       <div className="ph-ud-body">
         <div className="ph-ud-mark" aria-hidden="true">
-          <svg width="28" height="28" viewBox="0 0 28 28">
+          <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
             <circle cx="14" cy="14" r="12" fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray="4 4" />
           </svg>
         </div>

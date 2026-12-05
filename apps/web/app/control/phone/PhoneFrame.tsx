@@ -21,13 +21,13 @@ function StatusBar() {
     <div className="ph-status" aria-hidden="true">
       <span className="ph-time">{time}</span>
       <span className="ph-icons">
-        <svg width="18" height="12" viewBox="0 0 18 12">
+        <svg width="18" height="12" viewBox="0 0 18 12" aria-hidden="true">
           <rect x="0" y="8" width="3" height="4" rx="1" />
           <rect x="5" y="5.5" width="3" height="6.5" rx="1" />
           <rect x="10" y="3" width="3" height="9" rx="1" />
           <rect x="15" y="0" width="3" height="12" rx="1" />
         </svg>
-        <svg width="27" height="13" viewBox="0 0 27 13">
+        <svg width="27" height="13" viewBox="0 0 27 13" aria-hidden="true">
           <rect x="0.5" y="0.5" width="23" height="12" rx="3.5" fill="none" stroke="currentColor" opacity="0.45" />
           <rect x="2.5" y="2.5" width="15" height="8" rx="2" />
           <rect x="24.5" y="4.5" width="2" height="4" rx="1" opacity="0.45" />

@@ -1,12 +1,12 @@
 import { PhoneApp } from "./PhoneApp.tsx";
 import { PhoneFrame } from "./PhoneFrame.tsx";
-import { isFeatureId } from "./features.ts";
+import { parseView } from "./nav.ts";
 
 export default async function PhonePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const { feature } = await searchParams;
+  const { tab, feature } = await searchParams;
   return (
     <PhoneFrame>
-      <PhoneApp initialFeature={isFeatureId(feature) ? feature : null} />
+      <PhoneApp initialView={parseView({ tab, feature })} />
     </PhoneFrame>
   );
 }

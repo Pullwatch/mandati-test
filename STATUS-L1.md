@@ -18,6 +18,8 @@
 
 - phone step 2: features.ts FEATURES map (8 features, all under_development), reusable Under development screen with back, ?feature=<id> opens one until the home screen exists. 7 tests (node --test "app/control/phone/*.test.ts" from apps/web; not in pnpm test, whose glob is K2's test/ folder).
 
+- phone step 3: 4-tab bar (Home, Payments, Approvals, More) with icons, labels, active state; Home lists Mandate + Shop, More lists Vault, Audit, Demo panel, Revoke; every feature opens Under development; Back + phone back gesture (history entries); URL ?tab= / ?feature=. 20 phone tests incl. render test: every control in every view has an accessible name, icons hidden, one active tab.
+
 ## Next
 - H10 with K2: agent pays through POST /payments/authorize only; shapes unchanged.
 - Open question (product): revoking a mandate does not release TBC holds already placed (pharmacy hold stayed "held"). tbc-sim has POST /holds/:id/release; decide whether revoke should release un-captured holds.

@@ -28,6 +28,8 @@
 
 - phone step 7: Vault screen (solana-adapter GET /vaults/:id through the proxy; vault, program 7jJg... and each Solana payment tx as devnet Explorer links built only from validated base58; vault mandateHash checked against the signed mandate) and Audit screen (GET /audit list, Verify chain = GET /audit/verify + re-check on the phone with shared verifyAuditChain; first broken entry marked). FEATURES vault + audit = ready: verified live on mnd_rjp5tq4155k95xnywdst (hash matches; chain intact 10 entries; devnet RPC: program executable, vault owned by program, tx finalized). Broken-chain path covered by tests only (tampered chain built with appendAudit). 68 phone tests.
 
+- phone step 8: Demo panel = live service status (GET /<service>/health via the proxy: gateway, agent, tbc, solana); shop knobs, simulator faults, Gateway on/off and the bypass demo listed as Under development (no endpoints for knobs/faults/switch; bypass needs direct rail calls the proxy refuses on purpose, same reasoning as step 6). Revoke = bottom-sheet confirm (modal dialog, Cancel focused first, Escape/backdrop close), POST /mandates/:id/revoke, then reads back vault (revoked on-chain?), bank holds left in place and pending approvals; retry button only when the vault is not confirmed revoked. FEATURES demoPanel + revoke = ready: verified live on mnd_09a2tzwn15tkajyv8h2a (Gateway revoked, vault revoked=true, next payment BLOCK MANDATE_REVOKED). Only shop stays under_development. 78 phone tests.
+
 ## Next
 - H10 with K2: agent pays through POST /payments/authorize only; shapes unchanged.
 - Open question (product): revoking a mandate does not release TBC holds already placed (pharmacy hold stayed "held"). tbc-sim has POST /holds/:id/release; decide whether revoke should release un-captured holds.
@@ -39,6 +41,7 @@
 - Nothing.
 
 ## Needed from the other side
+- koiafk (K1), optional for the Demo panel: dev-only knob endpoints on shops (price jump, poisoned text, out of stock) and tbc-sim (decline hold, fail capture), plus a proxy allow-list decision for them; until then they show Under development.
 - Product note: Gateway GET /orders?mandateId=<unknown> answers [] (not 404), so the phone shows "No payments yet" for an unknown mandate; the wallet card shows the 404 correctly.
 - koiafk: apps/web/next-env.d.ts flips between .next/types and .next/dev/types on every build/dev run; please gitignore it. Optional: widen the web test glob so app/control/phone/*.test.ts runs in pnpm test.
 - koiafk: review docs/API.md sections TBC sim, Agent, Merchants and the RailEvent shape; confirm or edit, then log in DECISIONS.md.

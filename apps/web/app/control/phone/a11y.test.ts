@@ -41,7 +41,7 @@ before(async () => {
   const { PhoneApp } = (await import(pathToFileURL(path.join(outDir, "PhoneApp.mjs")).href)) as { PhoneApp: ComponentType<{ initialView: View }> };
   render = (view) => renderToStaticMarkup(createElement(PhoneFrame, null, createElement(PhoneApp, { initialView: view })));
   const mods = new Map<string, Record<string, ComponentType<Record<string, unknown>>>>();
-  for (const f of ["HomeScreen", "WalletCard", "PaymentsScreen", "MandateScreen", "ApprovalsScreen", "VaultScreen", "AuditScreen"]) mods.set(f, await import(pathToFileURL(path.join(outDir, `${f}.mjs`)).href));
+  for (const f of ["HomeScreen", "WalletCard", "PaymentsScreen", "MandateScreen", "ApprovalsScreen", "VaultScreen", "AuditScreen", "DemoPanelScreen", "RevokeScreen"]) mods.set(f, await import(pathToFileURL(path.join(outDir, `${f}.mjs`)).href));
   el = (file, name, props) => renderToStaticMarkup(createElement(PhoneFrame, null, createElement(mods.get(file)![name], props)));
 });
 
@@ -300,5 +300,53 @@ test("audit: Verify chain button, OK result, broken entry marked; all states nam
   for (const load of [...states, { state: "ok", data: auditModel }]) {
     const h = el("AuditScreen", "AuditScreen", { load, onBack: noop, onRetry: noop, onVerify: noop });
     assertNamed(h, `audit ${JSON.stringify(load)?.slice(0, 30)}`);
+  }
+});
+
+test("demo panel: live services named; demo actions are Under development, not buttons", () => {
+  const rows = [
+    { id: "gateway", name: "Gateway", up: true, mode: "Real", label: "Gateway: up, Real" },
+    { id: "agent", name: "Shopping agent", up: false, mode: null, label: "Shopping agent: not reachable" },
+  ];
+  const html = el("DemoPanelScreen", "DemoPanelScreen", { load: { state: "ok", data: rows }, onBack: noop, onRefresh: noop });
+  assertNamed(html, "demo panel");
+  assert.match(html, /<li[^>]*aria-label="Gateway: up, Real"/);
+  assert.match(html, /<li[^>]*aria-label="Shopping agent: not reachable"/);
+  assert.equal((html.match(/Under development/g) ?? []).length, 8);
+  assert.equal((html.match(/<button\b/g) ?? []).length, 2, "only Back and Refresh: no fake action buttons");
+  for (const load of [{ state: "loading" }, { state: "error", message: "x" }]) assertNamed(el("DemoPanelScreen", "DemoPanelScreen", { load, onBack: noop, onRefresh: noop }), "demo state");
+});
+
+test("revoke: confirm sheet is a modal dialog with Cancel focused first; result and states named", () => {
+  const props = { load: { state: "ok", data: wallet }, onBack: noop, onRetry: noop, onRevoke: noop };
+  const idle = el("RevokeScreen", "RevokeScreen", props);
+  assert.match(idle, /<button\b[^>]*aria-label="Revoke mandate…"/);
+  assert.doesNotMatch(idle, /role="dialog"/);
+  const sheet = el("RevokeScreen", "RevokeScreen", { ...props, initialSheet: true });
+  assertNamed(sheet, "revoke sheet");
+  assert.match(sheet, /role="dialog" aria-modal="true" aria-labelledby="ph-sheet-title"/);
+  assert.match(sheet, /This cannot be undone/);
+  assert.match(sheet, /aria-label="Yes, revoke"/);
+  assert.match(sheet, /aria-label="Cancel" data-autofocus="true"/);
+  const done = el("RevokeScreen", "RevokeScreen", {
+    ...props,
+    load: { state: "ok", data: { ...wallet, status: "revoked", statusLabel: "Revoked" } },
+    initialResult: { state: "done", mandateId: wallet.mandateId, vault: "revoked", heldOnBank: 2, pendingApprovals: 0 },
+  });
+  assert.match(done, /Mandate revoked/);
+  assert.match(done, /Solana vault: revoked on-chain\./);
+  assert.match(done, /2 bank holds stay in place/);
+  assert.doesNotMatch(done, /Revoke mandate…/, "no second revoke");
+  assert.doesNotMatch(done, /Retry the vault revoke/, "vault confirmed closed");
+  const vaultOpen = el("RevokeScreen", "RevokeScreen", {
+    ...props,
+    load: { state: "ok", data: { ...wallet, status: "revoked", statusLabel: "Revoked" } },
+    initialResult: { state: "done", mandateId: wallet.mandateId, vault: "not_revoked", heldOnBank: 0, pendingApprovals: 0 },
+  });
+  assert.match(vaultOpen, /aria-label="Retry the vault revoke"/);
+  const failed = el("RevokeScreen", "RevokeScreen", { ...props, initialResult: { state: "error", message: "The Gateway is not reachable." } });
+  assert.match(failed, /Not revoked: The Gateway is not reachable\./);
+  for (const load of [{ state: "loading" }, { state: "error", message: "x" }, null]) {
+    assertNamed(el("RevokeScreen", "RevokeScreen", { ...props, load }), "revoke state");
   }
 });

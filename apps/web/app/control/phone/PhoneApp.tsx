@@ -21,6 +21,12 @@ import type { TabId, View } from "./nav.ts";
 import { useLoad } from "./useLoad.ts";
 import { AuditScreen } from "./AuditScreen.tsx";
 import { VaultScreen } from "./VaultScreen.tsx";
+import { DemoPanelScreen } from "./DemoPanelScreen.tsx";
+import { RevokeScreen } from "./RevokeScreen.tsx";
+import { loadHealth } from "./demoPanel.ts";
+import type { HealthRow } from "./demoPanel.ts";
+import { revokeMandate } from "./revoke.ts";
+import type { RevokeResult } from "./revoke.ts";
 import { loadAudit, verifyAudit } from "./audit.ts";
 import type { AuditModel, VerifyResult } from "./audit.ts";
 import { loadVault } from "./vault.ts";
@@ -75,6 +81,14 @@ export function PhoneApp({ initialView, mandateParam }: { initialView: View; man
   const [payments, retryPayments] = useLoad<PaymentRow[]>(keyFor("payments"), () => loadPayments(client, mandateId as string));
   const [vault, retryVault] = useLoad<VaultModel>(keyFor("vault"), () => loadVault(client, mandateId as string));
   const [audit, retryAudit] = useLoad<AuditModel>(keyFor("audit"), () => loadAudit(client, mandateId as string));
+  // The demo panel needs no mandate: it checks the services.
+  const [health, retryHealth] = useLoad<HealthRow[]>(isReady("demoPanel") && onScreen === "demoPanel" ? `health#${visit}` : null, () => loadHealth(client));
+  const revoke = async (): Promise<RevokeResult> => {
+    const rails = wallet?.state === "ok" ? wallet.data.rails : undefined;
+    const r = await revokeMandate(client, mandateId as string, { rails });
+    retryWallet(); // the wallet card and this screen show the new status
+    return r;
+  };
 
   // Approvals poll while the tab is open, so a decision made in Telegram shows up here.
   const onApprovals = onScreen === "approvals";
@@ -149,6 +163,9 @@ export function PhoneApp({ initialView, mandateParam }: { initialView: View; man
           onRetryVault={retryVault}
           onRetryAudit={retryAudit}
           onVerifyAudit={(entries) => verifyAudit(client, mandateId as string, entries)}
+          health={health ?? { state: "loading" }}
+          onRefreshHealth={retryHealth}
+          onRevoke={revoke}
           onOpen={(f) => go(openFrom(view.tab, f))}
           onBack={back}
           onRetryWallet={retryWallet}
@@ -172,6 +189,9 @@ function Screen(p: {
   onRetryVault: () => void;
   onRetryAudit: () => void;
   onVerifyAudit: (entries: AuditModel["entries"]) => Promise<VerifyResult>;
+  health: Load<HealthRow[]>;
+  onRefreshHealth: () => void;
+  onRevoke: () => Promise<RevokeResult>;
   onOpen: (f: FeatureId) => void;
   onBack: () => void;
   onRetryWallet: () => void;
@@ -184,6 +204,10 @@ function Screen(p: {
   if (feature === "vault" && isReady("vault")) return <VaultScreen load={p.vault} onBack={p.onBack} onRetry={p.onRetryVault} />;
   if (feature === "audit" && isReady("audit")) {
     return <AuditScreen load={p.audit} onBack={p.onBack} onRetry={p.onRetryAudit} onVerify={p.onVerifyAudit} />;
+  }
+  if (feature === "demoPanel" && isReady("demoPanel")) return <DemoPanelScreen load={p.health} onBack={p.onBack} onRefresh={p.onRefreshHealth} />;
+  if (feature === "revoke" && isReady("revoke")) {
+    return <RevokeScreen load={p.mandateLoad} onBack={p.onBack} onRetry={p.onRetryWallet} onRevoke={p.onRevoke} />;
   }
   if (feature) return <UnderDevelopment feature={feature} onBack={p.onBack} />;
   if (p.view.tab === "more") return <ListScreen title="More" items={MORE_ITEMS} onOpen={p.onOpen} />;

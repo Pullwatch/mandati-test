@@ -62,7 +62,7 @@ export type VaultModel = {
 
 type Fetch = typeof globalThis.fetch;
 
-async function fetchVault(fetchImpl: Fetch, base: string, mandateId: string): Promise<VaultView> {
+export async function fetchVault(fetchImpl: Fetch, base: string, mandateId: string): Promise<VaultView> {
   let res: Response;
   try {
     res = await fetchImpl(`${base}/solana/vaults/${encodeURIComponent(mandateId)}`, { cache: "no-store" });

@@ -10,8 +10,8 @@ export const FEATURES: Readonly<Record<FeatureId, FeatureStatus>> = Object.freez
   approvals: "ready", // Approvals tab: read-only list, decided in Telegram
   vault: "ready", // Vault: solana-adapter GET /vaults/:id + Explorer links
   audit: "ready", // Audit: GET /audit + Verify chain (GET /audit/verify + local check)
-  demoPanel: "under_development",
-  revoke: "under_development",
+  demoPanel: "ready", // Demo panel: live service status; actions without endpoints listed as Under development
+  revoke: "ready", // Revoke: bottom-sheet confirm, POST /mandates/:id/revoke, then vault + holds read back
   shop: "under_development",
 });
 

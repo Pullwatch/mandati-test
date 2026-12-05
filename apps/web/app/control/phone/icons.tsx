@@ -11,7 +11,7 @@ function Icon({ children }: { children: ReactNode }) {
   );
 }
 
-const PATHS: Record<TabId | FeatureId | "chevron", ReactNode> = {
+const PATHS: Record<TabId | FeatureId | "chevron" | "search" | "bell" | "scan", ReactNode> = {
   home: <path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z" />,
   payments: <><rect x="3" y="6" width="18" height="13" rx="2.5" /><path d="M3 10h18M7 15h4" /></>,
   approvals: <><path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6z" /><path d="m9 12 2 2 4-4" /></>,
@@ -23,6 +23,9 @@ const PATHS: Record<TabId | FeatureId | "chevron", ReactNode> = {
   demoPanel: <><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></>,
   revoke: <><circle cx="12" cy="12" r="9" /><path d="m9 9 6 6M15 9l-6 6" /></>,
   chevron: <path d="m10 6 6 6-6 6" />,
+  search: <><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4" /></>,
+  bell: <><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" /><path d="M10 20.5a2 2 0 0 0 4 0" /></>,
+  scan: <><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10" /></>,
 };
 
 export function GlyphIcon({ name }: { name: keyof typeof PATHS }) {

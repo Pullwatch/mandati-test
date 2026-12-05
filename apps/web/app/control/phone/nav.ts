@@ -34,6 +34,12 @@ export function viewForFeature(feature: FeatureId): View {
   return { tab: MORE_ITEMS.includes(feature) ? "more" : "home", feature };
 }
 
+// Opening a feature from a tab: a tab-root feature switches to its tab; any other opens on top of the current tab.
+export function openFrom(tab: TabId, feature: FeatureId): View {
+  const owner = TABS.find((t) => t.root === feature);
+  return owner ? { tab: owner.id, feature: null } : { tab, feature };
+}
+
 // The feature on screen, if any: an opened item, or the tab's own root feature.
 export function featureOnScreen(view: View): FeatureId | null {
   return view.feature ?? rootOf(view.tab);
@@ -50,12 +56,19 @@ export function sameView(a: View, b: View): boolean {
 }
 
 export function parseView(params: { tab?: unknown; feature?: unknown }): View {
-  if (isFeatureId(params.feature)) return viewForFeature(params.feature);
+  if (isFeatureId(params.feature)) {
+    const home = viewForFeature(params.feature);
+    // A list tab (Home, More) may host any non-root feature, e.g. ?tab=home&feature=vault.
+    if (home.feature && isTabId(params.tab) && rootOf(params.tab) === null) return { tab: params.tab, feature: home.feature };
+    return home;
+  }
   if (isTabId(params.tab)) return { tab: params.tab, feature: null };
   return HOME;
 }
 
 export function searchFor(view: View): string {
-  if (view.feature) return `?feature=${view.feature}`;
+  if (view.feature) {
+    return viewForFeature(view.feature).tab === view.tab ? `?feature=${view.feature}` : `?tab=${view.tab}&feature=${view.feature}`;
+  }
   return view.tab === "home" ? "" : `?tab=${view.tab}`;
 }

@@ -2,12 +2,13 @@
 // Screen state for the phone. Tabs and opened items are browser history entries, so the phone's own
 // back gesture works too. URL: ?tab=<tab> or ?feature=<id>.
 import { useCallback, useEffect, useRef, useState } from "react";
+import { HomeScreen } from "./HomeScreen.tsx";
 import { ListScreen } from "./ListScreen.tsx";
 import { TabBar } from "./TabBar.tsx";
 import { UnderDevelopment } from "./UnderDevelopment.tsx";
 import { isFeatureId } from "./features.ts";
 import type { FeatureId } from "./features.ts";
-import { HOME, HOME_ITEMS, MORE_ITEMS, backOf, featureOnScreen, isTabId, sameView, searchFor } from "./nav.ts";
+import { HOME, MORE_ITEMS, backOf, featureOnScreen, isTabId, openFrom, sameView, searchFor } from "./nav.ts";
 import type { TabId, View } from "./nav.ts";
 
 type Entry = { ph: true; view: View; prev: View | null };
@@ -56,7 +57,7 @@ export function PhoneApp({ initialView }: { initialView: View }) {
   }, [view]);
 
   const selectTab = (tab: TabId) => go({ tab, feature: null });
-  const open = (feature: FeatureId) => go({ tab: view.tab, feature });
+  const open = (feature: FeatureId) => go(openFrom(view.tab, feature));
 
   return (
     <div className="ph-app">
@@ -76,5 +77,5 @@ function Screen({ view, onOpen, onBack }: { view: View; onOpen: (f: FeatureId) =
     return <UnderDevelopment feature={feature} onBack={onBack} />;
   }
   if (view.tab === "more") return <ListScreen title="More" items={MORE_ITEMS} onOpen={onOpen} />;
-  return <ListScreen title="Home" intro="Your shopping agent, under your rules." items={HOME_ITEMS} onOpen={onOpen} />;
+  return <HomeScreen onOpen={onOpen} />;
 }

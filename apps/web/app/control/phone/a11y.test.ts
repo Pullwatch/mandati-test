@@ -11,7 +11,7 @@ import { createElement } from "react";
 import type { ComponentType } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { FEATURE_IDS } from "./features.ts";
-import { TABS, viewForFeature } from "./nav.ts";
+import { TABS, openFrom, viewForFeature } from "./nav.ts";
 import type { View } from "./nav.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -39,7 +39,11 @@ after(() => {
   if (outDir) rmSync(outDir, { recursive: true, force: true });
 });
 
-const VIEWS: View[] = [...TABS.map((t) => ({ tab: t.id, feature: null })), ...FEATURE_IDS.map(viewForFeature)];
+const VIEWS: View[] = [
+  ...TABS.map((t) => ({ tab: t.id, feature: null })),
+  ...FEATURE_IDS.map(viewForFeature),
+  ...FEATURE_IDS.map((f) => openFrom("home", f)),
+];
 const label = (v: View) => `${v.tab}/${v.feature ?? "-"}`;
 
 function controls(html: string): { tag: string; attrs: string; inner: string }[] {
@@ -100,4 +104,14 @@ test("More lists Vault, Audit log, Demo panel, Revoke as named buttons", () => {
 test("every view shows the Concept demo label somewhere a user lands first", () => {
   assert.match(render({ tab: "home", feature: null }), /Concept demo/);
   assert.match(render({ tab: "more", feature: null }), /Concept demo/);
+});
+
+test("Home shows the demo layout, marked as demo data", () => {
+  const html = render({ tab: "home", feature: null });
+  for (const name of ["Profile", "Search", "Notifications", "Scan"]) assert.match(html, new RegExp(`aria-label="${name} \\(decoration, no action\\)"`), name);
+  assert.match(html, /aria-label="Mandate wallet, Nino: 166\.80 ₾ left of 250\.00 ₾, Active, Demo account •••• 4821"/);
+  assert.match(html, /aria-label="Spending: 83\.20 ₾/);
+  assert.match(html, /aria-label="Rails: Bank hold on, Solana vault on"/);
+  for (const name of ["Approvals", "Vault", "Audit log", "Demo panel", "Shop with agent", "Revoke mandate"]) assert.match(html, new RegExp(`<button\\b[^>]*aria-label="${name}"`), name);
+  assert.match(html, /Demo data/);
 });

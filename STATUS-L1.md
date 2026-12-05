@@ -20,6 +20,8 @@
 
 - phone step 3: 4-tab bar (Home, Payments, Approvals, More) with icons, labels, active state; Home lists Mandate + Shop, More lists Vault, Audit, Demo panel, Revoke; every feature opens Under development; Back + phone back gesture (history entries); URL ?tab= / ?feature=. 20 phone tests incl. render test: every control in every view has an accessible name, icons hidden, one active tab.
 
+- phone step 4: Home layout with static MOCK data (demoData.ts, labelled "Demo data"): decoration header (avatar, search, bell, scan), Mandate wallet card (Nino, 166.80 of 250.00 GEL, Active, masked demo account), Spending (per-rail segments) + Rails cards, tiles (Approvals, Vault, Audit, Demo panel), Shop with agent, Revoke mandate. Every card opens its feature (Under development). 29 phone tests; checked in headless Chrome at phone and desktop size.
+
 ## Next
 - H10 with K2: agent pays through POST /payments/authorize only; shapes unchanged.
 - Open question (product): revoking a mandate does not release TBC holds already placed (pharmacy hold stayed "held"). tbc-sim has POST /holds/:id/release; decide whether revoke should release un-captured holds.

@@ -1,0 +1,107 @@
+/* Demo Bank phone concept. Original dark design, no brands. All rules scoped under .ph-stage. */
+.ph-stage {
+  --ph-bg: #07080a;
+  --ph-surface: #111318;
+  --ph-surface-2: #1a1d24;
+  --ph-line: #262a33;
+  --ph-text: #eef0f4;
+  --ph-text-2: #9aa1ad;
+  --ph-accent: #7c9cff;
+  --ph-tap: 44px;
+
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(120% 80% at 50% 0%, #15171d 0%, #050607 70%);
+  color: var(--ph-text);
+  color-scheme: dark;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  overflow: hidden;
+}
+
+/* Desktop: rounded bezel, centered. */
+.ph-device {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 390px;
+  height: min(844px, calc(100dvh - 48px));
+  background: var(--ph-bg);
+  border-radius: 54px;
+  border: 11px solid #1c1e23;
+  box-shadow: 0 0 0 1px #34373f, 0 30px 80px rgba(0, 0, 0, 0.6);
+  overflow: hidden;
+}
+
+.ph-status {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 48px;
+  padding: 0 28px;
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.ph-icons { display: inline-flex; align-items: center; gap: 6px; }
+.ph-icons svg { fill: currentColor; color: var(--ph-text); }
+
+.ph-screen {
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+}
+
+.ph-home {
+  flex: none;
+  display: grid;
+  place-items: center;
+  height: 30px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.ph-home span { width: 134px; height: 5px; border-radius: 3px; background: var(--ph-text); opacity: 0.85; }
+
+/* Real phone width: the frame becomes the whole screen. */
+@media (max-width: 500px) {
+  .ph-device {
+    width: 100%;
+    height: 100dvh;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .ph-status { height: calc(44px + env(safe-area-inset-top)); padding-top: env(safe-area-inset-top); }
+  .ph-home { height: calc(24px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); }
+}
+
+/* Touch rules for every control: no text selection, >= 44px target, pressed effect on tap. */
+.ph-stage :is(button, a, [role="button"], [role="tab"], label, summary, .ph-tap) {
+  min-width: var(--ph-tap);
+  min-height: var(--ph-tap);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+  cursor: pointer;
+  transition: transform 90ms ease-out, opacity 90ms ease-out, background-color 90ms ease-out;
+}
+.ph-stage :is(button, a, [role="button"], [role="tab"], label, summary, .ph-tap):active {
+  transform: scale(0.96);
+  opacity: 0.75;
+}
+.ph-stage img, .ph-stage svg { -webkit-user-drag: none; user-select: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ph-stage :is(button, a, [role="button"], [role="tab"], label, summary, .ph-tap):active { transform: none; }
+}

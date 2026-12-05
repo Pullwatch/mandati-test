@@ -14,10 +14,13 @@
 - 2026-12-05 on main @ 99517ac with devnet keys: `pnpm redteam` 8/8 PASS (scenario 1: 422 VAULT_REJECTED MerchantNotAllowed). Agent :4500 against the Gateway: run 1 pharmacy 9.60 + grocery 11.90 ALLOW -> held, kutaisi-market 6 flagged / 0 orders; run 2 pharmacy 138.00 STEP_UP -> agent awaiting_approval -> mock /dev/press approve -> agent saw held -> done. Audit 10 entries intact.
 - Found: `pnpm dev` crashes with no root .env (`node --watch --env-file-if-exists` tries to watch a missing file, ENOENT). Workaround: create .env. Also .env.example's AGENT_KEYPAIR_PATH=./.keys/agent.json overrides the adapter default ~/mandati-keys/agent.json, so a copy of .env.example makes the adapter "unconfigured". Both matter for H20 (fresh clone).
 
+- apps/web/app/control/phone step 1 (Demo Bank concept): route /control/phone, phone frame (bezel on desktop, full screen <=500px), status bar (clock; static signal/battery), home indicator, dark theme, no zoom, touch rules (44px targets, pressed state, no select on controls). Content area empty. Type-check + build + web tests (11) green.
+
 ## Next
 - H10 with K2: agent pays through POST /payments/authorize only; shapes unchanged.
 - Open question (product): revoking a mandate does not release TBC holds already placed (pharmacy hold stayed "held"). tbc-sim has POST /holds/:id/release; decide whether revoke should release un-captured holds.
 - Try the bot with a real Telegram token (Luka: create bot via @BotFather, put TELEGRAM_BOT_TOKEN/TELEGRAM_CHAT_ID in .env).
+- apps/web/app/control/phone: next steps as Luka gives them.
 - apps/web/app/control: control panel (mandate status, orders, audit verify).
 
 ## Blocked

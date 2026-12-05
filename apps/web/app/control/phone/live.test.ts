@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createClient } from "../../../lib/api.ts";
-import { loadPayments, loadWallet, maskId, merchantName, resolveMandateId, toPaymentRows } from "./live.ts";
+import { loadPayments, loadWallet, maskId, merchantName, toPaymentRows } from "./live.ts";
 
 const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "..", "packages", "shared", "fixtures");
 const fixture = (name: string) => JSON.parse(readFileSync(path.join(fixtures, name), "utf8"));
@@ -46,7 +46,7 @@ test("wallet: GET /mandates/:id through the proxy, mapped for the card", async (
 
 test("wallet: unknown mandate (404) -> readable error", async () => {
   const { client } = mockClient({ [`/api/gateway/mandates/${MND}`]: { status: 404, body: { error: { code: "MANDATE_NOT_FOUND", message: "no" } } } });
-  assert.deepEqual(await loadWallet(client, MND), { state: "error", message: "This mandate is not known to the Gateway." });
+  assert.deepEqual(await loadWallet(client, MND), { state: "error", message: "This mandate is not known to the Gateway.", notFound: true });
 });
 
 test("wallet: Gateway down (proxy 502 or no answer) -> not reachable", async () => {
@@ -95,15 +95,6 @@ test("every order status has a label", () => {
     const [row] = toPaymentRows([{ ...heldOrder, status }]);
     assert.ok(row.statusLabel.length > 0, status);
   }
-});
-
-test("mandate id: ?mandate= first, then a live wallet session; mock sessions and junk ignored", () => {
-  assert.equal(resolveMandateId(MND, { id: "mnd_othermandate0001", source: "live" }), MND);
-  assert.equal(resolveMandateId(undefined, { id: MND, source: "live" }), MND);
-  assert.equal(resolveMandateId(undefined, { id: MND, source: "mock" }), null);
-  assert.equal(resolveMandateId("../../health", null), null);
-  assert.equal(resolveMandateId(["mnd_x"], null), null);
-  assert.equal(resolveMandateId(undefined, null), null);
 });
 
 test("formatting helpers", () => {

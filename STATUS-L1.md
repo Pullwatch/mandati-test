@@ -34,6 +34,8 @@
 
 - phone end-to-end check in headless Chrome (2026-12-06, 32/32, no browser errors): bare URL (demo data, no-mandate states, demo panel, Shop UD), then a fresh mandate through payments, pull-to-refresh, Telegram approve + deny (mock bot), card swipe + Undo, vault hash + 3 devnet links, audit verify, revoke sheet swipe-close, revoke by keyboard, BLOCK after revoke, desktop bezel. Bug found and fixed: after a swipe (sheet or approval card) the next click was swallowed when it came from the keyboard or a screen reader (no pointer press to reset the drag flag); now reset right after the gesture.
 
+- phone mandate choice: ?mandate=mnd_... is checked, remembered in localStorage under the control-room key mandati.control.phone.mandateId.v1 (wallet app key mandati.session.v1 only read) and removed from the address bar; first-run screen (input, checked with the Gateway before saving; "Use latest demo mandate" from NEXT_PUBLIC_DEMO_MANDATE_ID read server-side, disabled with a note when unset; wallet app's live mandate offered as a button, no longer used silently; "Look around with demo data"); 404 -> "Mandate not found" card with Change mandate on Home and every mandate screen; "Switch mandate" row under More. Verified in headless Chrome (33/33, no browser errors) incl. a temporary :3001 server with the env var; all six mandate screens (wallet+mandate, payments, approvals, vault, audit, revoke) load real data for the chosen id. 91 phone tests.
+
 ## Next
 - H10 with K2: agent pays through POST /payments/authorize only; shapes unchanged.
 - Open question (product): revoking a mandate does not release TBC holds already placed (pharmacy hold stayed "held"). tbc-sim has POST /holds/:id/release; decide whether revoke should release un-captured holds.
@@ -45,6 +47,7 @@
 - Nothing.
 
 ## Needed from the other side
+- Human/koiafk: add NEXT_PUBLIC_DEMO_MANDATE_ID= (optional, a mnd_ id for the phone's "Use latest demo mandate") to .env.example + a DECISIONS.md line (shared files).
 - koiafk (K1), optional for the Demo panel: dev-only knob endpoints on shops (price jump, poisoned text, out of stock) and tbc-sim (decline hold, fail capture), plus a proxy allow-list decision for them; until then they show Under development.
 - Product note: Gateway GET /orders?mandateId=<unknown> answers [] (not 404), so the phone shows "No payments yet" for an unknown mandate; the wallet card shows the 404 correctly.
 - koiafk: apps/web/next-env.d.ts flips between .next/types and .next/dev/types on every build/dev run; please gitignore it. Optional: widen the web test glob so app/control/phone/*.test.ts runs in pnpm test.

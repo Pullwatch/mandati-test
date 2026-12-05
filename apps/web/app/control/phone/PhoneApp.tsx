@@ -14,11 +14,15 @@ import { UnderDevelopment } from "./UnderDevelopment.tsx";
 import type { WalletState } from "./WalletCard.tsx";
 import { isFeatureId, isReady } from "./features.ts";
 import type { FeatureId } from "./features.ts";
-import { loadPayments, loadWallet, resolveMandateId } from "./live.ts";
+import { isNotFound, loadPayments, loadWallet, maskId } from "./live.ts";
+import { MandateChooser, MandateNotFound } from "./MandateChooser.tsx";
+import type { ChooseOutcome } from "./MandateChooser.tsx";
+import { initialMandate, isMandateId, readStored, writeStored } from "./mandateChoice.ts";
 import type { Load, PaymentRow, WalletModel } from "./live.ts";
 import { HOME, MORE_ITEMS, backOf, featureOnScreen, isTabId, openFrom, sameView, searchFor } from "./nav.ts";
 import type { TabId, View } from "./nav.ts";
 import { useLoad } from "./useLoad.ts";
+import { BackBar } from "./states.tsx";
 import { PullIndicator, usePullToRefresh } from "./PullToRefresh.tsx";
 import { AuditScreen } from "./AuditScreen.tsx";
 import { VaultScreen } from "./VaultScreen.tsx";
@@ -49,26 +53,67 @@ function readEntry(state: unknown): Entry | null {
   return s as Entry;
 }
 
-function sessionMandate(): { id: string; source: "live" | "mock" } | null {
+/** The live mandate the wallet app signed in this browser (read only), offered as a choice. */
+function walletAppMandate(): string | null {
   const s = getSession();
-  return s ? { id: s.signed.mandate.id, source: s.source } : null;
+  return s?.source === "live" && isMandateId(s.signed.mandate.id) ? s.signed.mandate.id : null;
 }
 
-export function PhoneApp({ initialView, mandateParam }: { initialView: View; mandateParam?: string }) {
+function storage(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+// Screens that show one mandate's data.
+const NEEDS_MANDATE: readonly FeatureId[] = ["mandate", "payments", "approvals", "vault", "audit", "revoke"];
+
+export function PhoneApp({ initialView, mandateParam, demoMandateId = null }: { initialView: View; mandateParam?: string; demoMandateId?: string | null }) {
   const [view, setView] = useState<View>(initialView);
   const scroller = useRef<HTMLDivElement>(null);
-  const urlMandate = resolveMandateId(mandateParam, null);
 
-  // undefined until the browser session has been read (after mount), so the server render shows "loading".
-  const [mandateId, setMandateId] = useState<string | null | undefined>(urlMandate ?? undefined);
-  const readSession = useCallback(() => {
-    if (!urlMandate) setMandateId(resolveMandateId(undefined, sessionMandate()));
-  }, [urlMandate]);
+  // undefined until this browser's choice has been read (after mount), so the server render shows "loading".
+  const [mandateId, setMandateId] = useState<string | null | undefined>(undefined);
+  const [paramError, setParamError] = useState<string | null>(null);
+  const [choosing, setChoosing] = useState(false);
+  const [skipped, setSkipped] = useState(false);
+  const [walletAppId, setWalletAppId] = useState<string | null>(null);
+
   useEffect(() => {
-    if (urlMandate) return;
-    readSession();
-    return subscribeSession(readSession);
-  }, [urlMandate, readSession]);
+    const init = initialMandate(mandateParam, readStored(storage()));
+    if (init.source === "url" && init.id) writeStored(storage(), init.id);
+    setMandateId(init.id);
+    setParamError(init.paramError);
+    // The choice is remembered now; take ?mandate= out of the address bar.
+    if (mandateParam !== undefined) {
+      const q = new URLSearchParams(window.location.search);
+      q.delete("mandate");
+      const rest = q.toString();
+      window.history.replaceState(window.history.state, "", window.location.pathname + (rest ? `?${rest}` : ""));
+    }
+    const readWalletApp = () => setWalletAppId(walletAppMandate());
+    readWalletApp();
+    return subscribeSession(readWalletApp);
+    // Only on first load: later changes come from the chooser.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /** Check the id with the Gateway, then keep it. Unknown ids (404) are refused; if the Gateway is down the id is kept anyway. */
+  const choose = useCallback(async (id: string): Promise<ChooseOutcome> => {
+    try {
+      await client.getMandate(id);
+    } catch (e) {
+      if (isNotFound(e)) return { ok: false, message: "The Gateway does not know this mandate id." };
+    }
+    writeStored(storage(), id);
+    setMandateId(id);
+    setParamError(null);
+    setChoosing(false);
+    setSkipped(false);
+    return { ok: true };
+  }, []);
 
   const [wallet, retryWallet] = useLoad<WalletModel>(
     isReady("mandate") && mandateId ? mandateId : null,
@@ -103,12 +148,9 @@ export function PhoneApp({ initialView, mandateParam }: { initialView: View; man
 
   const urlFor = useCallback(
     (v: View) => {
-      const q = new URLSearchParams(searchFor(v));
-      if (urlMandate) q.set("mandate", urlMandate);
-      const s = q.toString();
-      return window.location.pathname + (s ? `?${s}` : "");
+      return window.location.pathname + searchFor(v);
     },
-    [urlMandate],
+    [],
   );
 
   useEffect(() => {
@@ -148,15 +190,32 @@ export function PhoneApp({ initialView, mandateParam }: { initialView: View; man
     : mandateId === undefined
       ? { kind: "live", load: { state: "loading" } }
       : mandateId === null
-        ? { kind: "demo", note: "No mandate connected. Sign one in the wallet app." }
+        ? { kind: "demo", note: "No mandate connected. Switch mandate under More." }
         : { kind: "live", load: wallet ?? { state: "loading" } };
 
   // Pull down on Home: re-read the wallet (and which mandate this browser has).
   const onHome = view.tab === "home" && view.feature === null;
-  const pull = usePullToRefresh(scroller, onHome, () => {
-    readSession();
-    retryWallet();
-  });
+  const pull = usePullToRefresh(scroller, onHome, retryWallet);
+  const notFoundId = mandateId && wallet?.state === "error" && wallet.notFound ? mandateId : null;
+
+  // First run (nothing chosen yet) and "Switch mandate" take the whole screen.
+  if ((mandateId === null && !skipped) || choosing) {
+    return (
+      <div className="ph-app">
+        <div className="ph-scroll">
+          <MandateChooser
+            current={mandateId ?? null}
+            demoId={demoMandateId}
+            walletId={walletAppId}
+            initialError={choosing ? null : paramError}
+            onChoose={choose}
+            onCancel={choosing ? () => setChoosing(false) : undefined}
+            onSkip={choosing ? undefined : () => setSkipped(true)}
+          />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="ph-app">
@@ -177,6 +236,9 @@ export function PhoneApp({ initialView, mandateParam }: { initialView: View; man
           health={health ?? { state: "loading" }}
           onRefreshHealth={retryHealth}
           onRevoke={revoke}
+          notFoundId={notFoundId}
+          mandateId={mandateId ?? null}
+          onChangeMandate={() => setChoosing(true)}
           onOpen={(f) => go(openFrom(view.tab, f))}
           onBack={back}
           onRetryWallet={retryWallet}
@@ -203,12 +265,23 @@ function Screen(p: {
   health: Load<HealthRow[]>;
   onRefreshHealth: () => void;
   onRevoke: () => Promise<RevokeResult>;
+  notFoundId: string | null;
+  mandateId: string | null;
+  onChangeMandate: () => void;
   onOpen: (f: FeatureId) => void;
   onBack: () => void;
   onRetryWallet: () => void;
   onRetryPayments: () => void;
 }) {
   const feature = featureOnScreen(p.view);
+  if (feature && p.notFoundId && NEEDS_MANDATE.includes(feature)) {
+    return (
+      <section className="ph-page" aria-label="Mandate not found">
+        {p.view.feature ? <BackBar onBack={p.onBack} /> : <div className="ph-chooser-top" />}
+        <MandateNotFound id={p.notFoundId} onChange={p.onChangeMandate} />
+      </section>
+    );
+  }
   if (feature === "mandate" && isReady("mandate")) return <MandateScreen load={p.mandateLoad} onBack={p.onBack} onRetry={p.onRetryWallet} />;
   if (feature === "payments" && isReady("payments")) return <PaymentsScreen load={p.payments} onRetry={p.onRetryPayments} />;
   if (feature === "approvals" && isReady("approvals")) return <ApprovalsScreen polled={p.approvals} onRefresh={p.onRefreshApprovals} />;
@@ -221,6 +294,9 @@ function Screen(p: {
     return <RevokeScreen load={p.mandateLoad} onBack={p.onBack} onRetry={p.onRetryWallet} onRevoke={p.onRevoke} />;
   }
   if (feature) return <UnderDevelopment feature={feature} onBack={p.onBack} />;
-  if (p.view.tab === "more") return <ListScreen title="More" items={MORE_ITEMS} onOpen={p.onOpen} />;
-  return <HomeScreen wallet={p.wallet} onOpen={p.onOpen} onRetryWallet={p.onRetryWallet} />;
+  if (p.view.tab === "more") {
+    const switchRow = { id: "switch", label: "Switch mandate", note: p.mandateId ? `now ${maskId(p.mandateId)}` : "none connected", icon: "switch" as const, onPress: p.onChangeMandate };
+    return <ListScreen title="More" items={MORE_ITEMS} onOpen={p.onOpen} actions={[switchRow]} />;
+  }
+  return <HomeScreen wallet={p.wallet} notFoundId={p.notFoundId} onChangeMandate={p.onChangeMandate} onOpen={p.onOpen} onRetryWallet={p.onRetryWallet} />;
 }

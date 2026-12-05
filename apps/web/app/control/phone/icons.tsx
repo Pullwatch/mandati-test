@@ -11,7 +11,7 @@ function Icon({ children }: { children: ReactNode }) {
   );
 }
 
-const PATHS: Record<TabId | FeatureId | "chevron" | "search" | "bell" | "scan" | "refresh" | "close", ReactNode> = {
+const PATHS: Record<TabId | FeatureId | "chevron" | "search" | "bell" | "scan" | "refresh" | "close" | "switch", ReactNode> = {
   home: <path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z" />,
   payments: <><rect x="3" y="6" width="18" height="13" rx="2.5" /><path d="M3 10h18M7 15h4" /></>,
   approvals: <><path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6z" /><path d="m9 12 2 2 4-4" /></>,
@@ -23,6 +23,7 @@ const PATHS: Record<TabId | FeatureId | "chevron" | "search" | "bell" | "scan" |
   demoPanel: <><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></>,
   revoke: <><circle cx="12" cy="12" r="9" /><path d="m9 9 6 6M15 9l-6 6" /></>,
   chevron: <path d="m10 6 6 6-6 6" />,
+  switch: <><path d="M4 8h13l-3-3M20 16H7l3 3" /></>,
   close: <path d="M7 7l10 10M17 7 7 17" />,
   refresh: <><path d="M20 11a8 8 0 1 0-2.3 5.7" /><path d="M20 4v7h-7" /></>,
   search: <><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4" /></>,

@@ -5,6 +5,7 @@ import type { FeatureId } from "./features.ts";
 import { FEATURE_NAMES } from "./features.ts";
 import { GlyphIcon } from "./icons.tsx";
 import { DEMO, RAIL_NAMES, formatGel, railShares, spentTetri } from "./demoData.ts";
+import { MandateNotFound } from "./MandateChooser.tsx";
 import { WalletCard } from "./WalletCard.tsx";
 import type { WalletState } from "./WalletCard.tsx";
 
@@ -20,10 +21,14 @@ function Deco({ label, className, children }: { label: string; className: string
 
 export function HomeScreen({
   wallet,
+  notFoundId = null,
+  onChangeMandate,
   onOpen,
   onRetryWallet,
 }: {
   wallet: WalletState;
+  notFoundId?: string | null;
+  onChangeMandate?: () => void;
   onOpen: (feature: FeatureId) => void;
   onRetryWallet: () => void;
 }) {
@@ -51,7 +56,11 @@ export function HomeScreen({
         Demo Bank <span className="ph-concept">Concept demo</span>
       </p>
 
-      <WalletCard wallet={wallet} onOpen={() => onOpen("mandate")} onRetry={onRetryWallet} />
+      {notFoundId && onChangeMandate ? (
+        <MandateNotFound id={notFoundId} onChange={onChangeMandate} compact />
+      ) : (
+        <WalletCard wallet={wallet} onOpen={() => onOpen("mandate")} onRetry={onRetryWallet} />
+      )}
 
       <div className="ph-pair">
         <button

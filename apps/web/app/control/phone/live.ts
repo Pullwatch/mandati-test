@@ -1,6 +1,6 @@
 // Live data from the Gateway (through the web app's /api proxy and K2's typed client), turned into what the
 // phone shows. Pure functions; the loading lives in PhoneApp.
-import { MandateId, formatGel } from "@mandati/shared";
+import { formatGel } from "@mandati/shared";
 import type { Order, OrderStatus, Rail } from "@mandati/shared";
 import { ServiceError } from "../../../lib/api.ts";
 import type { Client } from "../../../lib/api.ts";
@@ -8,15 +8,8 @@ import type { MandateView } from "../../../lib/contracts.ts";
 
 export type Load<T> =
   | { state: "loading" }
-  | { state: "error"; message: string }
+  | { state: "error"; message: string; notFound?: boolean }
   | { state: "ok"; data: T };
-
-/** Which mandate the phone shows: ?mandate= first, then the live mandate the wallet app signed in this browser. */
-export function resolveMandateId(param: unknown, sessionMandate: { id: string; source: "live" | "mock" } | null): string | null {
-  if (typeof param === "string" && MandateId.safeParse(param).success) return param;
-  if (sessionMandate?.source === "live" && MandateId.safeParse(sessionMandate.id).success) return sessionMandate.id;
-  return null;
-}
 
 export function describeError(e: unknown, what: "mandate" | "payments" | "approvals"): string {
   if (e instanceof ServiceError) {
@@ -29,6 +22,11 @@ export function describeError(e: unknown, what: "mandate" | "payments" | "approv
     return `The Gateway refused the request (${e.code}).`;
   }
   return "Something went wrong.";
+}
+
+/** The Gateway does not know this id (404), as opposed to being down or refusing. */
+export function isNotFound(e: unknown): boolean {
+  return e instanceof ServiceError && e.kind === "api" && e.status === 404;
 }
 
 export const RAIL_CHIP: Record<Rail, string> = { tbc: "Bank", solana: "Solana" };
@@ -135,7 +133,7 @@ export async function loadWallet(client: Client, mandateId: string): Promise<Loa
   try {
     return { state: "ok", data: toWalletModel(await client.getMandate(mandateId)) };
   } catch (e) {
-    return { state: "error", message: describeError(e, "mandate") };
+    return { state: "error", message: describeError(e, "mandate"), ...(isNotFound(e) ? { notFound: true } : {}) };
   }
 }
 

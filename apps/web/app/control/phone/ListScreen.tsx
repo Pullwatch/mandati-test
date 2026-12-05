@@ -9,11 +9,14 @@ export function ListScreen({
   intro,
   items,
   onOpen,
+  actions = [],
 }: {
   title: string;
   intro?: string;
   items: readonly FeatureId[];
   onOpen: (feature: FeatureId) => void;
+  /** Extra rows that run an action instead of opening a feature (e.g. Switch mandate). */
+  actions?: readonly { id: string; label: string; note?: string; icon: "switch"; onPress: () => void }[];
 }) {
   return (
     <section className="ph-list-screen" aria-labelledby="ph-list-title">
@@ -33,6 +36,22 @@ export function ListScreen({
           </li>
         ))}
       </ul>
+      {actions.length ? (
+        <ul className="ph-list">
+          {actions.map((a) => (
+            <li key={a.id}>
+              <button type="button" className="ph-row" aria-label={a.note ? `${a.label}, ${a.note}` : a.label} onClick={a.onPress}>
+                <span className="ph-row-icon"><GlyphIcon name={a.icon} /></span>
+                <span className="ph-row-label" aria-hidden="true">
+                  {a.label}
+                  {a.note ? <span className="ph-row-note">{a.note}</span> : null}
+                </span>
+                <span className="ph-row-chev"><GlyphIcon name="chevron" /></span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </section>
   );
 }

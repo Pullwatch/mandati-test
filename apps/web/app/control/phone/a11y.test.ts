@@ -41,7 +41,7 @@ before(async () => {
   const { PhoneApp } = (await import(pathToFileURL(path.join(outDir, "PhoneApp.mjs")).href)) as { PhoneApp: ComponentType<{ initialView: View }> };
   render = (view) => renderToStaticMarkup(createElement(PhoneFrame, null, createElement(PhoneApp, { initialView: view })));
   const mods = new Map<string, Record<string, ComponentType<Record<string, unknown>>>>();
-  for (const f of ["HomeScreen", "WalletCard", "PaymentsScreen", "MandateScreen", "ApprovalsScreen", "VaultScreen", "AuditScreen", "DemoPanelScreen", "RevokeScreen"]) mods.set(f, await import(pathToFileURL(path.join(outDir, `${f}.mjs`)).href));
+  for (const f of ["HomeScreen", "WalletCard", "PaymentsScreen", "MandateScreen", "ApprovalsScreen", "VaultScreen", "AuditScreen", "DemoPanelScreen", "RevokeScreen", "MandateChooser", "ListScreen"]) mods.set(f, await import(pathToFileURL(path.join(outDir, `${f}.mjs`)).href));
   el = (file, name, props) => renderToStaticMarkup(createElement(PhoneFrame, null, createElement(mods.get(file)![name], props)));
 });
 
@@ -118,7 +118,12 @@ test("every view shows the Concept demo label somewhere a user lands first", () 
 
 const noop = () => {};
 function assertNamed(html: string, where: string) {
-  for (const c of controls(html)) assert.ok(accessibleName(c).length > 0, `${where}: unnamed <${c.tag}${c.attrs}>`);
+  for (const c of controls(html)) {
+    // A form field may also be named by <label for="its id">.
+    const id = /\bid="([^"]+)"/.exec(c.attrs)?.[1];
+    const labelled = id ? new RegExp(`<label\\b[^>]*for="${id}"[^>]*>[^<]+</label>`).test(html) : false;
+    assert.ok(labelled || accessibleName(c).length > 0, `${where}: unnamed <${c.tag}${c.attrs}>`);
+  }
 }
 
 test("Home shows the demo layout, with demo cards marked", () => {
@@ -349,4 +354,56 @@ test("revoke: confirm sheet is a modal dialog with Cancel focused first; result 
   for (const load of [{ state: "loading" }, { state: "error", message: "x" }, null]) {
     assertNamed(el("RevokeScreen", "RevokeScreen", { ...props, load }), "revoke state");
   }
+});
+
+test("first run: input with a label, demo button, skip; every control named", () => {
+  const props = { current: null, demoId: "mnd_eq9mags4kh9bf9gsghdn", walletId: null, onChoose: noop, onSkip: noop };
+  const html = el("MandateChooser", "MandateChooser", props);
+  assertNamed(html, "chooser");
+  assert.match(html, /Connect a mandate/);
+  assert.match(html, /<label[^>]*for="ph-mandate-input"[^>]*>Mandate id<\/label>/);
+  assert.match(html, /<input[^>]*id="ph-mandate-input"/);
+  assert.match(html, /aria-label="Use latest demo mandate"(?![^>]*disabled)/);
+  assert.match(html, /Demo mandate •••• ghdn \(from NEXT_PUBLIC_DEMO_MANDATE_ID\)/);
+  assert.match(html, /aria-label="Look around with demo data"/);
+  assert.doesNotMatch(html, /aria-label="Back"/, "first run has no Back");
+});
+
+test("first run without the env var: demo button disabled and says why; link error shown", () => {
+  const html = el("MandateChooser", "MandateChooser", { current: null, demoId: null, walletId: "mnd_rjp5tq4155k95xnywdst", onChoose: noop, onSkip: noop, initialError: "The mandate id in the link is not valid." });
+  assert.match(html, /<button[^>]*disabled=""[^>]*aria-label="Use latest demo mandate"|<button[^>]*aria-label="Use latest demo mandate"[^>]*disabled=""/);
+  assert.match(html, /Not set: add NEXT_PUBLIC_DEMO_MANDATE_ID to \.env and restart\./);
+  assert.match(html, /role="alert">The mandate id in the link is not valid\./);
+  assert.match(html, /aria-invalid="true"/);
+  assert.match(html, /aria-label="Use the mandate signed in the wallet app \(•••• wdst\)"/);
+});
+
+test("switch mandate: shows the current id and has Back, no skip", () => {
+  const html = el("MandateChooser", "MandateChooser", { current: "mnd_eq9mags4kh9bf9gsghdn", demoId: null, walletId: "mnd_eq9mags4kh9bf9gsghdn", onChoose: noop, onCancel: noop });
+  assert.match(html, /Switch mandate/);
+  assert.match(html, /<code>mnd_eq9mags4kh9bf9gsghdn<\/code>/);
+  assert.match(html, /aria-label="Back"/);
+  assert.doesNotMatch(html, /Look around with demo data/);
+  assert.doesNotMatch(html, /wallet app/, "same id as current: not offered again");
+});
+
+test("mandate not found (404): clear card with Change mandate", () => {
+  const html = el("MandateChooser", "MandateNotFound", { id: "mnd_doesnotexist0000", onChange: noop });
+  assertNamed(html, "not found");
+  assert.match(html, /role="alert"/);
+  assert.match(html, /Mandate not found/);
+  assert.match(html, /<code>mnd_doesnotexist0000<\/code>/);
+  assert.match(html, /<button\b[^>]*aria-label="Change mandate"/);
+  const home = el("HomeScreen", "HomeScreen", { wallet: { kind: "demo", note: "" }, notFoundId: "mnd_doesnotexist0000", onChangeMandate: noop, onOpen: noop, onRetryWallet: noop });
+  assert.match(home, /aria-label="Change mandate"/);
+  assert.doesNotMatch(home, /Mandate wallet, /, "no wallet numbers for an unknown mandate");
+});
+
+test("More has a Switch mandate row naming the current mandate", () => {
+  const html = el("ListScreen", "ListScreen", {
+    title: "More", items: ["vault", "audit", "demoPanel", "revoke"], onOpen: noop,
+    actions: [{ id: "switch", label: "Switch mandate", note: "now •••• ghdn", icon: "switch", onPress: noop }],
+  });
+  assertNamed(html, "more");
+  assert.match(html, /<button\b[^>]*aria-label="Switch mandate, now •••• ghdn"/);
 });

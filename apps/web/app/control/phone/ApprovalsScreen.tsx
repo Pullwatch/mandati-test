@@ -185,6 +185,8 @@ export function ApprovalCard({ item, asked, onAsk, onHide }: { item: ApprovalIte
     const d = drag.current;
     drag.current = null;
     if (!d || d.axis !== "x") return;
+    // The click that follows this pointerup is swallowed; afterwards clicks work again (keyboard, screen reader).
+    setTimeout(() => (moved.current = false), 0);
     const ddx = e.clientX - d.x;
     const width = ref.current?.offsetWidth ?? 0;
     if (swipeOutcome({ dx: ddx, dy: 0, ms: e.timeStamp - d.t, width }) === "dismiss") {
@@ -194,6 +196,7 @@ export function ApprovalCard({ item, asked, onAsk, onHide }: { item: ApprovalIte
   };
   const cancel = () => {
     drag.current = null;
+    moved.current = false;
     setDx(0);
   };
 

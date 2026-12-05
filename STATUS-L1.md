@@ -32,6 +32,8 @@
 
 - phone step 9 (touch polish): pull-down-to-refresh on Home (touch + mouse; re-reads wallet and session), sheet swipe-down to close, pinch blocked for iOS Safari too (gesture/2-finger touchmove), no page scroll/bounce behind the frame (html/body:has(.ph-stage)), momentum scroll + overscroll contain kept. No hover-only actions (none found). Checked in Chrome device mode (390x844, dpr 3, touch emulation, real touch events): frame full screen, page never scrolls, no tap target under 44px on any screen, pull/short-pull/scrolled-pull, card swipe vs vertical drag, sheet short/long drag, pinch scale stays 1; desktop bezel + mouse pull OK. Not tried on a physical phone. Tests: 81 phone + full pnpm test green (solana-adapter 1 skipped: needs anchor build).
 
+- phone end-to-end check in headless Chrome (2026-12-06, 32/32, no browser errors): bare URL (demo data, no-mandate states, demo panel, Shop UD), then a fresh mandate through payments, pull-to-refresh, Telegram approve + deny (mock bot), card swipe + Undo, vault hash + 3 devnet links, audit verify, revoke sheet swipe-close, revoke by keyboard, BLOCK after revoke, desktop bezel. Bug found and fixed: after a swipe (sheet or approval card) the next click was swallowed when it came from the keyboard or a screen reader (no pointer press to reset the drag flag); now reset right after the gesture.
+
 ## Next
 - H10 with K2: agent pays through POST /payments/authorize only; shapes unchanged.
 - Open question (product): revoking a mandate does not release TBC holds already placed (pharmacy hold stayed "held"). tbc-sim has POST /holds/:id/release; decide whether revoke should release un-captured holds.

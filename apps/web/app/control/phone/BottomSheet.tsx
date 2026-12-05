@@ -37,6 +37,8 @@ export function BottomSheet({ title, open, busy = false, onClose, children }: { 
     if (!d || d.axis !== "scroll") return;
     const ddy = e.clientY - d.y;
     setDy(0);
+    // The click that follows this pointerup is swallowed; afterwards clicks work again (keyboard, screen reader).
+    setTimeout(() => (moved.current = false), 0);
     if (sheetShouldClose(ddy, e.timeStamp - d.t, panel.current?.offsetHeight ?? 0)) onClose();
   };
 
@@ -67,6 +69,7 @@ export function BottomSheet({ title, open, busy = false, onClose, children }: { 
         onPointerUp={up}
         onPointerCancel={() => {
           drag.current = null;
+          moved.current = false;
           setDy(0);
         }}
         onClickCapture={(e) => {

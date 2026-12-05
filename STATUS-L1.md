@@ -16,6 +16,8 @@
 
 - apps/web/app/control/phone step 1 (Demo Bank concept): route /control/phone, phone frame (bezel on desktop, full screen <=500px), status bar (clock; static signal/battery), home indicator, dark theme, no zoom, touch rules (44px targets, pressed state, no select on controls). Content area empty. Type-check + build + web tests (11) green.
 
+- phone step 2: features.ts FEATURES map (8 features, all under_development), reusable Under development screen with back, ?feature=<id> opens one until the home screen exists. 7 tests (node --test "app/control/phone/*.test.ts" from apps/web; not in pnpm test, whose glob is K2's test/ folder).
+
 ## Next
 - H10 with K2: agent pays through POST /payments/authorize only; shapes unchanged.
 - Open question (product): revoking a mandate does not release TBC holds already placed (pharmacy hold stayed "held"). tbc-sim has POST /holds/:id/release; decide whether revoke should release un-captured holds.
@@ -27,4 +29,5 @@
 - Nothing.
 
 ## Needed from the other side
+- koiafk: apps/web/next-env.d.ts flips between .next/types and .next/dev/types on every build/dev run; please gitignore it. Optional: widen the web test glob so app/control/phone/*.test.ts runs in pnpm test.
 - koiafk: review docs/API.md sections TBC sim, Agent, Merchants and the RailEvent shape; confirm or edit, then log in DECISIONS.md.

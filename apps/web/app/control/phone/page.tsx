@@ -1,10 +1,12 @@
+import { PhoneApp } from "./PhoneApp.tsx";
 import { PhoneFrame } from "./PhoneFrame.tsx";
+import { isFeatureId } from "./features.ts";
 
-export default function PhonePage() {
+export default async function PhonePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const { feature } = await searchParams;
   return (
     <PhoneFrame>
-      {/* Content area: screens arrive in later steps. */}
-      <div className="ph-empty" />
+      <PhoneApp initialFeature={isFeatureId(feature) ? feature : null} />
     </PhoneFrame>
   );
 }

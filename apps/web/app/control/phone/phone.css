@@ -105,3 +105,53 @@
 @media (prefers-reduced-motion: reduce) {
   .ph-stage :is(button, a, [role="button"], [role="tab"], label, summary, .ph-tap):active { transform: none; }
 }
+
+/* Top bar with back button. */
+.ph-bar { display: flex; align-items: center; height: 52px; padding: 0 8px; }
+.ph-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ph-accent);
+  font: inherit;
+  font-size: 17px;
+}
+
+/* Under development screen. */
+.ph-ud { display: flex; flex-direction: column; min-height: 100%; }
+.ph-ud-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px 32px 64px;
+  text-align: center;
+}
+.ph-ud-mark {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 20px;
+  background: var(--ph-surface-2);
+  color: var(--ph-text-2);
+}
+.ph-ud-title { margin: 8px 0 0; font-size: 24px; font-weight: 650; line-height: 1.2; }
+.ph-ud-badge {
+  margin: 0;
+  padding: 4px 12px;
+  border: 1px solid var(--ph-line);
+  border-radius: 999px;
+  background: var(--ph-surface);
+  color: var(--ph-text-2);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.ph-ud-note { margin: 0; color: var(--ph-text-2); font-size: 15px; }

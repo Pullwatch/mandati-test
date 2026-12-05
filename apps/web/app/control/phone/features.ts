@@ -1,0 +1,35 @@
+// One switch per phone feature. A feature that is not "ready" shows the Under development screen.
+export type FeatureStatus = "ready" | "under_development";
+
+export const FEATURE_IDS = ["mandate", "payments", "approvals", "vault", "audit", "demoPanel", "revoke", "shop"] as const;
+export type FeatureId = (typeof FEATURE_IDS)[number];
+
+export const FEATURES: Readonly<Record<FeatureId, FeatureStatus>> = Object.freeze({
+  mandate: "under_development",
+  payments: "under_development",
+  approvals: "under_development",
+  vault: "under_development",
+  audit: "under_development",
+  demoPanel: "under_development",
+  revoke: "under_development",
+  shop: "under_development",
+});
+
+export const FEATURE_NAMES: Readonly<Record<FeatureId, string>> = Object.freeze({
+  mandate: "Mandate",
+  payments: "Payments",
+  approvals: "Approvals",
+  vault: "Vault",
+  audit: "Audit log",
+  demoPanel: "Demo panel",
+  revoke: "Revoke",
+  shop: "Shop",
+});
+
+export function isFeatureId(value: unknown): value is FeatureId {
+  return typeof value === "string" && (FEATURE_IDS as readonly string[]).includes(value);
+}
+
+export function isReady(id: FeatureId, map: Readonly<Record<FeatureId, FeatureStatus>> = FEATURES): boolean {
+  return map[id] === "ready";
+}

@@ -582,3 +582,45 @@
   font-size: 13.5px;
 }
 .ph-undo-btn { padding: 0 16px; border: 0; border-radius: 14px; background: transparent; color: var(--ph-accent); font: inherit; font-weight: 700; }
+
+/* ---------- Vault ---------- */
+.ph-vault-card { margin: 12px 16px 0; width: auto; gap: 10px; }
+.ph-vault-addr { color: var(--ph-text-2); font-family: ui-monospace, monospace; font-size: 13px; }
+.ph-ext {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 4px;
+  min-height: 44px;
+  color: var(--ph-accent);
+  font-size: 14px;
+  font-weight: 650;
+  text-decoration: none;
+}
+.ph-ext::after { content: "↗"; font-size: 12px; }
+.ph-pay-meta .ph-ext { margin-left: auto; font-family: ui-monospace, monospace; font-size: 12.5px; }
+.ph-dl-solo { padding: 0; }
+.ph-dl-solo dd .ph-ext { font-family: ui-monospace, monospace; font-size: 13px; }
+.ph-dl-row { align-items: center; }
+.ph-hash-match { color: var(--ph-accent); }
+.ph-hash-mismatch { color: var(--ph-text); text-decoration: underline wavy; }
+.ph-hash-unchecked { color: var(--ph-text-2); }
+
+/* ---------- Audit ---------- */
+.ph-verify { display: flex; flex-direction: column; gap: 10px; margin: 12px 16px 0; }
+.ph-verify-res { padding: 12px 14px; border-radius: 16px; font-size: 13.5px; }
+.ph-verify-res p { margin: 0; }
+.ph-verify-res p + p { margin-top: 4px; color: var(--ph-text-2); }
+.ph-verify-head { font-size: 15px; font-weight: 700; }
+.ph-verify-res.is-ok { background: rgba(124, 156, 255, 0.14); }
+.ph-verify-res.is-ok .ph-verify-head { color: var(--ph-accent); }
+.ph-verify-res.is-bad { background: rgba(255, 255, 255, 0.1); border: 1px solid var(--ph-text-2); }
+.ph-audit { list-style: none; margin: 14px 16px 0; padding: 0; border-radius: 20px; background: var(--ph-surface); overflow: hidden; }
+.ph-audit-row { display: flex; gap: 12px; padding: 12px 14px; }
+.ph-audit-row + .ph-audit-row { border-top: 1px solid var(--ph-line); }
+.ph-audit-row.is-broken { background: rgba(255, 255, 255, 0.1); box-shadow: inset 3px 0 0 var(--ph-text); }
+.ph-audit-seq { flex: none; width: 28px; color: var(--ph-text-2); font-size: 13px; font-variant-numeric: tabular-nums; }
+.ph-audit-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ph-audit-type { font-size: 14.5px; font-weight: 650; }
+.ph-audit-sum { font-size: 13px; }
+.ph-audit-meta { color: var(--ph-text-2); font-family: ui-monospace, monospace; font-size: 11.5px; }

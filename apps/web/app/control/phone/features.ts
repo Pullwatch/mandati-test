@@ -8,8 +8,8 @@ export const FEATURES: Readonly<Record<FeatureId, FeatureStatus>> = Object.freez
   mandate: "ready", // wallet card + Mandate screen: GET /mandates/:id
   payments: "ready", // Payments tab: GET /orders?mandateId=
   approvals: "ready", // Approvals tab: read-only list, decided in Telegram
-  vault: "under_development",
-  audit: "under_development",
+  vault: "ready", // Vault: solana-adapter GET /vaults/:id + Explorer links
+  audit: "ready", // Audit: GET /audit + Verify chain (GET /audit/verify + local check)
   demoPanel: "under_development",
   revoke: "under_development",
   shop: "under_development",

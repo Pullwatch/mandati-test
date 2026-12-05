@@ -12,8 +12,8 @@ test("every status is ready or under_development", () => {
   for (const s of Object.values(FEATURES)) assert.ok(s === "ready" || s === "under_development", s);
 });
 
-test("mandate, payments and approvals are ready; the rest are under_development", () => {
-  const ready = new Set(["mandate", "payments", "approvals"]);
+test("mandate, payments, approvals, vault and audit are ready; the rest are under_development", () => {
+  const ready = new Set(["mandate", "payments", "approvals", "vault", "audit"]);
   for (const id of FEATURE_IDS) {
     assert.equal(FEATURES[id], ready.has(id) ? "ready" : "under_development", id);
     assert.equal(isReady(id), ready.has(id), id);

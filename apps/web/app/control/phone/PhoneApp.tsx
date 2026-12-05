@@ -19,6 +19,12 @@ import type { Load, PaymentRow, WalletModel } from "./live.ts";
 import { HOME, MORE_ITEMS, backOf, featureOnScreen, isTabId, openFrom, sameView, searchFor } from "./nav.ts";
 import type { TabId, View } from "./nav.ts";
 import { useLoad } from "./useLoad.ts";
+import { AuditScreen } from "./AuditScreen.tsx";
+import { VaultScreen } from "./VaultScreen.tsx";
+import { loadAudit, verifyAudit } from "./audit.ts";
+import type { AuditModel, VerifyResult } from "./audit.ts";
+import { loadVault } from "./vault.ts";
+import type { VaultModel } from "./vault.ts";
 import { usePoll } from "./usePoll.ts";
 import type { Polled } from "./usePoll.ts";
 import { loadApprovals } from "./approvals.ts";
@@ -59,19 +65,19 @@ export function PhoneApp({ initialView, mandateParam }: { initialView: View; man
     isReady("mandate") && mandateId ? mandateId : null,
     () => loadWallet(client, mandateId as string),
   );
-  // Payments reload each time the tab is opened (the key includes a visit counter).
+  // Screens with live data reload each time they are opened (the key includes a visit counter).
+  const onScreen = featureOnScreen(view);
   const [visit, setVisit] = useState(0);
-  const onPayments = featureOnScreen(view) === "payments";
   useEffect(() => {
-    if (onPayments) setVisit((v) => v + 1);
-  }, [onPayments]);
-  const [payments, retryPayments] = useLoad<PaymentRow[]>(
-    isReady("payments") && mandateId && onPayments ? `${mandateId}#${visit}` : null,
-    () => loadPayments(client, mandateId as string),
-  );
+    if (onScreen) setVisit((v) => v + 1);
+  }, [onScreen]);
+  const keyFor = (f: FeatureId) => (isReady(f) && mandateId && onScreen === f ? `${mandateId}#${f}#${visit}` : null);
+  const [payments, retryPayments] = useLoad<PaymentRow[]>(keyFor("payments"), () => loadPayments(client, mandateId as string));
+  const [vault, retryVault] = useLoad<VaultModel>(keyFor("vault"), () => loadVault(client, mandateId as string));
+  const [audit, retryAudit] = useLoad<AuditModel>(keyFor("audit"), () => loadAudit(client, mandateId as string));
 
   // Approvals poll while the tab is open, so a decision made in Telegram shows up here.
-  const onApprovals = featureOnScreen(view) === "approvals";
+  const onApprovals = onScreen === "approvals";
   const [approvals, refreshApprovals] = usePoll<ApprovalItem[]>(
     isReady("approvals") && mandateId && onApprovals ? mandateId : null,
     () => loadApprovals(client, mandateId as string),
@@ -138,6 +144,11 @@ export function PhoneApp({ initialView, mandateParam }: { initialView: View; man
           payments={mandateId === undefined ? { state: "loading" } : payments}
           approvals={mandateId === undefined ? { load: { state: "loading" }, stale: null, refreshing: true } : approvals}
           onRefreshApprovals={refreshApprovals}
+          vault={mandateId === undefined ? { state: "loading" } : vault}
+          audit={mandateId === undefined ? { state: "loading" } : audit}
+          onRetryVault={retryVault}
+          onRetryAudit={retryAudit}
+          onVerifyAudit={(entries) => verifyAudit(client, mandateId as string, entries)}
           onOpen={(f) => go(openFrom(view.tab, f))}
           onBack={back}
           onRetryWallet={retryWallet}
@@ -156,6 +167,11 @@ function Screen(p: {
   payments: Load<PaymentRow[]> | null;
   approvals: Polled<ApprovalItem[]> | null;
   onRefreshApprovals: () => void;
+  vault: Load<VaultModel> | null;
+  audit: Load<AuditModel> | null;
+  onRetryVault: () => void;
+  onRetryAudit: () => void;
+  onVerifyAudit: (entries: AuditModel["entries"]) => Promise<VerifyResult>;
   onOpen: (f: FeatureId) => void;
   onBack: () => void;
   onRetryWallet: () => void;
@@ -165,6 +181,10 @@ function Screen(p: {
   if (feature === "mandate" && isReady("mandate")) return <MandateScreen load={p.mandateLoad} onBack={p.onBack} onRetry={p.onRetryWallet} />;
   if (feature === "payments" && isReady("payments")) return <PaymentsScreen load={p.payments} onRetry={p.onRetryPayments} />;
   if (feature === "approvals" && isReady("approvals")) return <ApprovalsScreen polled={p.approvals} onRefresh={p.onRefreshApprovals} />;
+  if (feature === "vault" && isReady("vault")) return <VaultScreen load={p.vault} onBack={p.onBack} onRetry={p.onRetryVault} />;
+  if (feature === "audit" && isReady("audit")) {
+    return <AuditScreen load={p.audit} onBack={p.onBack} onRetry={p.onRetryAudit} onVerify={p.onVerifyAudit} />;
+  }
   if (feature) return <UnderDevelopment feature={feature} onBack={p.onBack} />;
   if (p.view.tab === "more") return <ListScreen title="More" items={MORE_ITEMS} onOpen={p.onOpen} />;
   return <HomeScreen wallet={p.wallet} onOpen={p.onOpen} onRetryWallet={p.onRetryWallet} />;

@@ -41,7 +41,7 @@ before(async () => {
   const { PhoneApp } = (await import(pathToFileURL(path.join(outDir, "PhoneApp.mjs")).href)) as { PhoneApp: ComponentType<{ initialView: View }> };
   render = (view) => renderToStaticMarkup(createElement(PhoneFrame, null, createElement(PhoneApp, { initialView: view })));
   const mods = new Map<string, Record<string, ComponentType<Record<string, unknown>>>>();
-  for (const f of ["HomeScreen", "WalletCard", "PaymentsScreen", "MandateScreen", "ApprovalsScreen"]) mods.set(f, await import(pathToFileURL(path.join(outDir, `${f}.mjs`)).href));
+  for (const f of ["HomeScreen", "WalletCard", "PaymentsScreen", "MandateScreen", "ApprovalsScreen", "VaultScreen", "AuditScreen"]) mods.set(f, await import(pathToFileURL(path.join(outDir, `${f}.mjs`)).href));
   el = (file, name, props) => renderToStaticMarkup(createElement(PhoneFrame, null, createElement(mods.get(file)![name], props)));
 });
 
@@ -242,4 +242,63 @@ test("approvals: loading, error, stale, empty and no-mandate states", () => {
   assert.match(html.stale, /Kutaisi pharmacy/);
   assert.match(html.empty, /Nothing to approve/);
   assert.match(html.none, /No mandate connected/);
+});
+
+const vaultModel = {
+  programId: "7jJgWanobU8YxiXbFPGmDsLJunU6M37Kc2Z35gKniEFp",
+  programUrl: "https://explorer.solana.com/address/7jJgWanobU8YxiXbFPGmDsLJunU6M37Kc2Z35gKniEFp?cluster=devnet",
+  usesSolana: true,
+  missing: null,
+  hashCheck: "match",
+  vault: {
+    address: "66tNpWGDCEkEHondhtknbWF7UKhHfx9oQA8z9zbYYnXa",
+    addressUrl: "https://explorer.solana.com/address/66tNpWGDCEkEHondhtknbWF7UKhHfx9oQA8z9zbYYnXa?cluster=devnet",
+    budget: "250.00 ₾", spent: "59.40 ₾", left: "190.60 ₾", stepUp: "80.00 ₾", merchants: ["Kutaisi pharmacy"], expiresAt: "2026-12-07T00:00:00.000Z", revoked: false,
+  },
+  payments: [{ orderId: "ord_x", merchant: "Kutaisi grocery", amount: "59.40 ₾", status: "Paid", signature: "5GMjhB5Y", txUrl: "https://explorer.solana.com/tx/5GMjhB5Y?cluster=devnet" }],
+};
+
+test("vault: Explorer links are named, open outside the app safely; all states named", () => {
+  const ok = el("VaultScreen", "VaultScreen", { load: { state: "ok", data: vaultModel }, onBack: noop, onRetry: noop });
+  const links = [...ok.matchAll(/<a\b([^>]*)>/g)].map((m) => m[1]);
+  assert.equal(links.length, 3);
+  for (const a of links) {
+    assert.match(a, /href="https:\/\/explorer\.solana\.com\/[^"]+\?cluster=devnet"/);
+    assert.match(a, /target="_blank"/);
+    assert.match(a, /rel="noopener noreferrer"/);
+    assert.match(a, /aria-label="[^"]+ \(opens Solana Explorer\)"/);
+  }
+  assert.match(ok, /Hash matches/);
+  const states: unknown[] = [{ state: "loading" }, { state: "error", message: "The Solana adapter is not reachable." }, null, { state: "ok", data: { ...vaultModel, vault: null, missing: "No vault on-chain for this mandate yet.", payments: [] } }];
+  for (const load of states) {
+    const h = el("VaultScreen", "VaultScreen", { load, onBack: noop, onRetry: noop });
+    assertNamed(h, `vault ${JSON.stringify(load)?.slice(0, 30)}`);
+    assert.match(h, /aria-label="Back"/);
+  }
+});
+
+const auditModel = {
+  entries: [],
+  rows: [0, 1, 2].map((seq) => ({ seq, type: "Payment decided", at: "2026-12-05T09:21:00.000Z", summary: "ALLOW · 59.40 ₾", hash: "abcdef0123" })),
+};
+
+test("audit: Verify chain button, OK result, broken entry marked; all states named", () => {
+  const idle = el("AuditScreen", "AuditScreen", { load: { state: "ok", data: auditModel }, onBack: noop, onRetry: noop, onVerify: noop });
+  assert.match(idle, /<button\b[^>]*aria-label="Verify chain"/);
+  assert.equal((idle.match(/class="ph-audit-row/g) ?? []).length, 3);
+  const ok = el("AuditScreen", "AuditScreen", { load: { state: "ok", data: auditModel }, onBack: noop, onRetry: noop, onVerify: noop, initialVerify: { state: "done", gateway: { ok: true }, local: { ok: true }, entries: 3 } });
+  assert.match(ok, /Chain intact · 3 entries/);
+  assert.match(ok, /Re-checked on this phone: intact\./);
+  const broken = el("AuditScreen", "AuditScreen", {
+    load: { state: "ok", data: auditModel }, onBack: noop, onRetry: noop, onVerify: noop,
+    initialVerify: { state: "done", gateway: { ok: false, seq: 1, reason: "hash mismatch" }, local: "unavailable", entries: 3 },
+  });
+  assert.match(broken, /Broken at entry #1: its content was changed after it was written/);
+  assert.match(broken, /data-seq="1" class="ph-audit-row is-broken" aria-current="true"/);
+  assert.match(broken, /Not re-checked on this phone/);
+  const states: unknown[] = [{ state: "loading" }, { state: "error", message: "x" }, null, { state: "ok", data: { entries: [], rows: [] } }];
+  for (const load of [...states, { state: "ok", data: auditModel }]) {
+    const h = el("AuditScreen", "AuditScreen", { load, onBack: noop, onRetry: noop, onVerify: noop });
+    assertNamed(h, `audit ${JSON.stringify(load)?.slice(0, 30)}`);
+  }
 });

@@ -26,6 +26,8 @@
 
 - phone step 6: Approvals tab, read-only (decision by Luka 2026-12-06: deciding stays in Telegram; proxy keeps refusing POST /approvals/:id/decide). Pending list = GET /orders (approvalId) + GET /approvals/:id, polled every 4 s; Approve/Deny buttons say "... in Telegram" and show a hint; decided cards show the result (approved -> on hold / paid / blocked by rules; denied; expired) + a result banner when a pending one gets decided; swipe-to-dismiss (hide on this phone only, Undo, plus a Hide button). FEATURES approvals = ready: verified live on mnd_rjp5tq4155k95xnywdst in headless Chrome (2 pending -> mock Telegram approve -> banner + Decided card -> swipe -> Undo bar). 53 phone tests.
 
+- phone step 7: Vault screen (solana-adapter GET /vaults/:id through the proxy; vault, program 7jJg... and each Solana payment tx as devnet Explorer links built only from validated base58; vault mandateHash checked against the signed mandate) and Audit screen (GET /audit list, Verify chain = GET /audit/verify + re-check on the phone with shared verifyAuditChain; first broken entry marked). FEATURES vault + audit = ready: verified live on mnd_rjp5tq4155k95xnywdst (hash matches; chain intact 10 entries; devnet RPC: program executable, vault owned by program, tx finalized). Broken-chain path covered by tests only (tampered chain built with appendAudit). 68 phone tests.
+
 ## Next
 - H10 with K2: agent pays through POST /payments/authorize only; shapes unchanged.
 - Open question (product): revoking a mandate does not release TBC holds already placed (pharmacy hold stayed "held"). tbc-sim has POST /holds/:id/release; decide whether revoke should release un-captured holds.

@@ -10,7 +10,9 @@ import ts from "typescript";
 import { createElement } from "react";
 import type { ComponentType } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { FEATURE_IDS } from "./features.ts";
+import { FEATURE_IDS, isReady } from "./features.ts";
+import type { Load, PaymentRow, WalletModel } from "./live.ts";
+import { toPaymentRows } from "./live.ts";
 import { TABS, openFrom, viewForFeature } from "./nav.ts";
 import type { View } from "./nav.ts";
 
@@ -18,6 +20,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const cacheRoot = path.join(here, "..", "..", "..", "node_modules", ".cache");
 let outDir = "";
 let render: (view: View) => string;
+let el: (file: string, name: string, props: Record<string, unknown>) => string;
 
 before(async () => {
   mkdirSync(cacheRoot, { recursive: true });
@@ -27,12 +30,19 @@ before(async () => {
     const { outputText } = ts.transpileModule(readFileSync(path.join(here, name), "utf8"), {
       compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
     });
-    const js = outputText.replace(/(from\s+["']\.\/[^"']+)\.tsx?(["'])/g, "$1.mjs$2").replace(/import\s+["']\.\/[^"']+\.css["'];?/g, "");
+    const js = outputText
+      .replace(/import\s+["']\.\/[^"']+\.css["'];?/g, "")
+      .replace(/(from\s+["'])(\.\/[^"']+)\.tsx?(["'])/g, "$1$2.mjs$3")
+      // Imports outside this folder (lib/) point at the real files; Node strips their types.
+      .replace(/(from\s+["'])(\.\.\/[^"']+)(["'])/g, (_m, a: string, spec: string, b: string) => a + pathToFileURL(path.join(here, spec)).href + b);
     writeFileSync(path.join(outDir, name.replace(/\.tsx?$/, ".mjs")), js);
   }
   const { PhoneFrame } = (await import(pathToFileURL(path.join(outDir, "PhoneFrame.mjs")).href)) as { PhoneFrame: ComponentType<{ children: unknown }> };
   const { PhoneApp } = (await import(pathToFileURL(path.join(outDir, "PhoneApp.mjs")).href)) as { PhoneApp: ComponentType<{ initialView: View }> };
   render = (view) => renderToStaticMarkup(createElement(PhoneFrame, null, createElement(PhoneApp, { initialView: view })));
+  const mods = new Map<string, Record<string, ComponentType<Record<string, unknown>>>>();
+  for (const f of ["HomeScreen", "WalletCard", "PaymentsScreen", "MandateScreen"]) mods.set(f, await import(pathToFileURL(path.join(outDir, `${f}.mjs`)).href));
+  el = (file, name, props) => renderToStaticMarkup(createElement(PhoneFrame, null, createElement(mods.get(file)![name], props)));
 });
 
 after(() => {
@@ -88,8 +98,8 @@ test("tab bar: 4 named tabs, exactly one active, matching the view", () => {
   }
 });
 
-test("feature views show Under development with a named Back button", () => {
-  for (const f of FEATURE_IDS) {
+test("features that are not ready show Under development with a named Back button", () => {
+  for (const f of FEATURE_IDS.filter((id) => !isReady(id))) {
     const html = render(viewForFeature(f));
     assert.match(html, /Under development/, f);
     assert.match(html, /<button\b[^>]*aria-label="Back"/, f);
@@ -106,12 +116,92 @@ test("every view shows the Concept demo label somewhere a user lands first", () 
   assert.match(render({ tab: "more", feature: null }), /Concept demo/);
 });
 
-test("Home shows the demo layout, marked as demo data", () => {
-  const html = render({ tab: "home", feature: null });
+const noop = () => {};
+function assertNamed(html: string, where: string) {
+  for (const c of controls(html)) assert.ok(accessibleName(c).length > 0, `${where}: unnamed <${c.tag}${c.attrs}>`);
+}
+
+test("Home shows the demo layout, with demo cards marked", () => {
+  const html = el("HomeScreen", "HomeScreen", { wallet: { kind: "demo", note: "" }, onOpen: noop, onRetryWallet: noop });
+  assertNamed(html, "home");
   for (const name of ["Profile", "Search", "Notifications", "Scan"]) assert.match(html, new RegExp(`aria-label="${name} \\(decoration, no action\\)"`), name);
-  assert.match(html, /aria-label="Mandate wallet, Nino: 166\.80 ₾ left of 250\.00 ₾, Active, Demo account •••• 4821"/);
-  assert.match(html, /aria-label="Spending: 83\.20 ₾/);
-  assert.match(html, /aria-label="Rails: Bank hold on, Solana vault on"/);
+  assert.match(html, /aria-label="Mandate wallet, Nino: 166\.80 ₾ left of 250\.00 ₾, Active, Demo account •••• 4821, Demo data"/);
+  assert.match(html, /aria-label="Spending: 83\.20 ₾[^"]*Demo data"/);
+  assert.match(html, /aria-label="Rails: Bank hold on, Solana vault on\. Demo data"/);
   for (const name of ["Approvals", "Vault", "Audit log", "Demo panel", "Shop with agent", "Revoke mandate"]) assert.match(html, new RegExp(`<button\\b[^>]*aria-label="${name}"`), name);
-  assert.match(html, /Demo data/);
+});
+
+const wallet: WalletModel = {
+  mandateId: "mnd_eq9mags4kh9bf9gsghdn",
+  owner: "ნინო",
+  status: "active",
+  statusLabel: "Active",
+  budgetTetri: 25_000,
+  spentTetri: 5_940,
+  heldTetri: 15_370,
+  remainingTetri: 3_690,
+  stepUpTetri: 8_000,
+  categories: ["pharmacy", "grocery"],
+  rails: ["tbc", "solana"],
+  merchants: null,
+  deliveryCity: "Kutaisi",
+  expiresAt: "2026-12-07T00:00:00.000Z",
+};
+
+test("wallet card: live, loading, error and no-mandate states", () => {
+  const live = el("WalletCard", "WalletCard", { wallet: { kind: "live", load: { state: "ok", data: wallet } }, onOpen: noop, onRetry: noop });
+  assert.match(live, /aria-label="Mandate wallet, ნინო: 36\.90 ₾ left of 250\.00 ₾, Active, Mandate •••• ghdn, Live"/);
+  const loading = el("WalletCard", "WalletCard", { wallet: { kind: "live", load: { state: "loading" } }, onOpen: noop, onRetry: noop });
+  assert.match(loading, /role="status" aria-busy="true"/);
+  const error = el("WalletCard", "WalletCard", { wallet: { kind: "live", load: { state: "error", message: "The Gateway is not reachable." } }, onOpen: noop, onRetry: noop });
+  assert.match(error, /role="alert">The Gateway is not reachable\./);
+  assert.match(error, /<button\b[^>]*aria-label="Retry loading the mandate"/);
+  const none = el("WalletCard", "WalletCard", { wallet: { kind: "demo", note: "No mandate connected. Sign one in the wallet app." }, onOpen: noop, onRetry: noop });
+  assert.match(none, /Demo data/);
+  assert.match(none, /No mandate connected/);
+  for (const [n, h] of Object.entries({ live, loading, error, none })) assertNamed(h, `wallet ${n}`);
+});
+
+const order = (over: Record<string, unknown>) => ({
+  id: "ord_grocerydemo0001", mandateId: "mnd_eq9mags4kh9bf9gsghdn", cartId: "cart_grocerydemo0001", merchantId: "kutaisi-grocery",
+  rail: "tbc", amountTetri: 5_940, currency: "GEL", status: "held", decision: "ALLOW",
+  createdAt: "2026-12-05T09:21:00.000Z", updatedAt: "2026-12-05T09:21:02.000Z", ...over,
+});
+
+test("payments: list rows carry amount, merchant, state and rail chip", () => {
+  const rows = toPaymentRows([order({}), order({ id: "ord_solanademo0002", rail: "solana", status: "captured", createdAt: "2026-12-05T10:00:00.000Z" })] as never);
+  const html = el("PaymentsScreen", "PaymentsScreen", { load: { state: "ok", data: rows } satisfies Load<PaymentRow[]>, onRetry: noop });
+  assertNamed(html, "payments list");
+  assert.match(html, /<li[^>]*aria-label="Kutaisi grocery, 59\.40 ₾, Paid, Solana"/);
+  assert.match(html, /<li[^>]*aria-label="Kutaisi grocery, 59\.40 ₾, On hold, Bank"/);
+  assert.match(html, /class="ph-rail ph-rail-solana">Solana</);
+  assert.match(html, /class="ph-rail ph-rail-tbc">Bank</);
+  assert.match(html, /<button\b[^>]*aria-label="Refresh payments"/);
+});
+
+test("payments: loading, error, empty and no-mandate states", () => {
+  const states: Record<string, unknown> = {
+    loading: { state: "loading" },
+    error: { state: "error", message: "The Gateway is not reachable." },
+    empty: { state: "ok", data: [] },
+    none: null,
+  };
+  const html = Object.fromEntries(Object.entries(states).map(([k, load]) => [k, el("PaymentsScreen", "PaymentsScreen", { load, onRetry: noop })]));
+  for (const [k, h] of Object.entries(html)) assertNamed(h, `payments ${k}`);
+  assert.match(html.loading, /role="status" aria-busy="true"/);
+  assert.match(html.error, /role="alert">The Gateway is not reachable\./);
+  assert.match(html.error, /<button\b[^>]*aria-label="Retry"/);
+  assert.match(html.empty, /No payments yet/);
+  assert.match(html.none, /No mandate connected/);
+  assert.doesNotMatch(html.none, /Refresh payments/);
+});
+
+test("mandate screen: details when loaded; loading, error, none; Back always named", () => {
+  const ok = el("MandateScreen", "MandateScreen", { load: { state: "ok", data: wallet }, onBack: noop, onRetry: noop });
+  for (const text of ["36.90 ₾", "153.70 ₾", "80.00 ₾", "pharmacy, grocery", "Bank, Solana", "Any shop in these categories", "mnd_eq9mags4kh9bf9gsghdn"]) assert.ok(ok.includes(text), text);
+  for (const load of [{ state: "loading" }, { state: "error", message: "x" }, null, { state: "ok", data: wallet }]) {
+    const h = el("MandateScreen", "MandateScreen", { load, onBack: noop, onRetry: noop });
+    assertNamed(h, `mandate ${JSON.stringify(load)?.slice(0, 20)}`);
+    assert.match(h, /<button\b[^>]*aria-label="Back"/);
+  }
 });

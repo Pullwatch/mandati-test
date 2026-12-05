@@ -1,15 +1,25 @@
 "use client";
 // Screen state for the phone. Tabs and opened items are browser history entries, so the phone's own
-// back gesture works too. URL: ?tab=<tab> or ?feature=<id>.
+// back gesture works too. URL: ?tab=<tab> or ?feature=<id>, plus ?mandate=<id> when given.
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createClient } from "../../../lib/api.ts";
+import { getSession, subscribeSession } from "../../../lib/session.ts";
 import { HomeScreen } from "./HomeScreen.tsx";
 import { ListScreen } from "./ListScreen.tsx";
+import { MandateScreen } from "./MandateScreen.tsx";
+import { PaymentsScreen } from "./PaymentsScreen.tsx";
 import { TabBar } from "./TabBar.tsx";
 import { UnderDevelopment } from "./UnderDevelopment.tsx";
-import { isFeatureId } from "./features.ts";
+import type { WalletState } from "./WalletCard.tsx";
+import { isFeatureId, isReady } from "./features.ts";
 import type { FeatureId } from "./features.ts";
+import { loadPayments, loadWallet, resolveMandateId } from "./live.ts";
+import type { Load, PaymentRow, WalletModel } from "./live.ts";
 import { HOME, MORE_ITEMS, backOf, featureOnScreen, isTabId, openFrom, sameView, searchFor } from "./nav.ts";
 import type { TabId, View } from "./nav.ts";
+import { useLoad } from "./useLoad.ts";
+
+const client = createClient();
 
 type Entry = { ph: true; view: View; prev: View | null };
 
@@ -20,9 +30,49 @@ function readEntry(state: unknown): Entry | null {
   return s as Entry;
 }
 
-export function PhoneApp({ initialView }: { initialView: View }) {
+function sessionMandate(): { id: string; source: "live" | "mock" } | null {
+  const s = getSession();
+  return s ? { id: s.signed.mandate.id, source: s.source } : null;
+}
+
+export function PhoneApp({ initialView, mandateParam }: { initialView: View; mandateParam?: string }) {
   const [view, setView] = useState<View>(initialView);
   const scroller = useRef<HTMLDivElement>(null);
+  const urlMandate = resolveMandateId(mandateParam, null);
+
+  // undefined until the browser session has been read (after mount), so the server render shows "loading".
+  const [mandateId, setMandateId] = useState<string | null | undefined>(urlMandate ?? undefined);
+  useEffect(() => {
+    if (urlMandate) return;
+    const read = () => setMandateId(resolveMandateId(undefined, sessionMandate()));
+    read();
+    return subscribeSession(read);
+  }, [urlMandate]);
+
+  const [wallet, retryWallet] = useLoad<WalletModel>(
+    isReady("mandate") && mandateId ? mandateId : null,
+    () => loadWallet(client, mandateId as string),
+  );
+  // Payments reload each time the tab is opened (the key includes a visit counter).
+  const [visit, setVisit] = useState(0);
+  const onPayments = featureOnScreen(view) === "payments";
+  useEffect(() => {
+    if (onPayments) setVisit((v) => v + 1);
+  }, [onPayments]);
+  const [payments, retryPayments] = useLoad<PaymentRow[]>(
+    isReady("payments") && mandateId && onPayments ? `${mandateId}#${visit}` : null,
+    () => loadPayments(client, mandateId as string),
+  );
+
+  const urlFor = useCallback(
+    (v: View) => {
+      const q = new URLSearchParams(searchFor(v));
+      if (urlMandate) q.set("mandate", urlMandate);
+      const s = q.toString();
+      return window.location.pathname + (s ? `?${s}` : "");
+    },
+    [urlMandate],
+  );
 
   useEffect(() => {
     window.history.replaceState({ ph: true, view: initialView, prev: null } satisfies Entry, "");
@@ -38,10 +88,10 @@ export function PhoneApp({ initialView }: { initialView: View }) {
   const go = useCallback(
     (next: View) => {
       if (sameView(next, view)) return;
-      window.history.pushState({ ph: true, view: next, prev: view } satisfies Entry, "", window.location.pathname + searchFor(next));
+      window.history.pushState({ ph: true, view: next, prev: view } satisfies Entry, "", urlFor(next));
       setView(next);
     },
-    [view],
+    [view, urlFor],
   );
 
   const back = useCallback(() => {
@@ -52,30 +102,51 @@ export function PhoneApp({ initialView }: { initialView: View }) {
       window.history.back();
       return;
     }
-    window.history.replaceState({ ph: true, view: target, prev: null } satisfies Entry, "", window.location.pathname + searchFor(target));
+    window.history.replaceState({ ph: true, view: target, prev: null } satisfies Entry, "", urlFor(target));
     setView(target);
-  }, [view]);
+  }, [view, urlFor]);
 
-  const selectTab = (tab: TabId) => go({ tab, feature: null });
-  const open = (feature: FeatureId) => go(openFrom(view.tab, feature));
+  const walletState: WalletState = !isReady("mandate")
+    ? { kind: "demo", note: "" }
+    : mandateId === undefined
+      ? { kind: "live", load: { state: "loading" } }
+      : mandateId === null
+        ? { kind: "demo", note: "No mandate connected. Sign one in the wallet app." }
+        : { kind: "live", load: wallet ?? { state: "loading" } };
 
   return (
     <div className="ph-app">
       <div className="ph-scroll" ref={scroller}>
-        <Screen view={view} onOpen={open} onBack={back} />
+        <Screen
+          view={view}
+          wallet={walletState}
+          mandateLoad={mandateId === undefined ? { state: "loading" } : wallet}
+          payments={mandateId === undefined ? { state: "loading" } : payments}
+          onOpen={(f) => go(openFrom(view.tab, f))}
+          onBack={back}
+          onRetryWallet={retryWallet}
+          onRetryPayments={retryPayments}
+        />
       </div>
-      <TabBar active={view.tab} onSelect={selectTab} />
+      <TabBar active={view.tab} onSelect={(tab: TabId) => go({ tab, feature: null })} />
     </div>
   );
 }
 
-function Screen({ view, onOpen, onBack }: { view: View; onOpen: (f: FeatureId) => void; onBack: () => void }) {
-  const feature = featureOnScreen(view);
-  if (feature) {
-    // No feature screen exists yet, so every feature shows Under development. As screens are built, they go
-    // here behind isReady(feature) from features.ts.
-    return <UnderDevelopment feature={feature} onBack={onBack} />;
-  }
-  if (view.tab === "more") return <ListScreen title="More" items={MORE_ITEMS} onOpen={onOpen} />;
-  return <HomeScreen onOpen={onOpen} />;
+function Screen(p: {
+  view: View;
+  wallet: WalletState;
+  mandateLoad: Load<WalletModel> | null;
+  payments: Load<PaymentRow[]> | null;
+  onOpen: (f: FeatureId) => void;
+  onBack: () => void;
+  onRetryWallet: () => void;
+  onRetryPayments: () => void;
+}) {
+  const feature = featureOnScreen(p.view);
+  if (feature === "mandate" && isReady("mandate")) return <MandateScreen load={p.mandateLoad} onBack={p.onBack} onRetry={p.onRetryWallet} />;
+  if (feature === "payments" && isReady("payments")) return <PaymentsScreen load={p.payments} onRetry={p.onRetryPayments} />;
+  if (feature) return <UnderDevelopment feature={feature} onBack={p.onBack} />;
+  if (p.view.tab === "more") return <ListScreen title="More" items={MORE_ITEMS} onOpen={p.onOpen} />;
+  return <HomeScreen wallet={p.wallet} onOpen={p.onOpen} onRetryWallet={p.onRetryWallet} />;
 }

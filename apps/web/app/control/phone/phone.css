@@ -413,3 +413,92 @@
     var(--ph-card);
 }
 .ph-revoke .ph-wide-icon { background: rgba(255, 255, 255, 0.06); color: var(--ph-text-2); }
+
+/* ---------- Live data ---------- */
+.ph-src {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  vertical-align: 1px;
+}
+.ph-card .ph-src { display: inline-block; }
+.ph-src-live { background: rgba(124, 156, 255, 0.16); color: var(--ph-accent); }
+.ph-src-demo { border: 1px dashed var(--ph-line); color: var(--ph-text-2); }
+.ph-wallet-note { color: var(--ph-text-2); font-size: 12px; }
+.ph-wallet-err { margin: 4px 0; color: var(--ph-text); font-size: 15px; }
+.ph-wallet-loading { gap: 12px; }
+.ph-skel { display: block; height: 14px; width: 60%; border-radius: 7px; background: rgba(255, 255, 255, 0.07); animation: ph-pulse 1.2s ease-in-out infinite; }
+.ph-skel-lg { height: 34px; width: 75%; }
+@keyframes ph-pulse { 50% { opacity: 0.45; } }
+
+.ph-btn {
+  align-self: flex-start;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--ph-accent);
+  color: #0b0d14;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+}
+.ph-btn:disabled, .ph-icon-btn:disabled { opacity: 0.4; }
+
+.ph-state { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 48px 28px; color: var(--ph-text-2); text-align: center; }
+.ph-state p { margin: 0; }
+.ph-state-error .ph-btn { align-self: center; }
+.ph-state-error p { color: var(--ph-text); }
+.ph-state-title { color: var(--ph-text); font-size: 17px; font-weight: 650; }
+.ph-state-note { color: var(--ph-text-2); font-size: 14px; }
+.ph-spinner {
+  width: 26px;
+  height: 26px;
+  border: 3px solid rgba(255, 255, 255, 0.1);
+  border-top-color: var(--ph-accent);
+  border-radius: 50%;
+  animation: ph-spin 0.8s linear infinite;
+}
+@keyframes ph-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ph-spinner, .ph-skel { animation: none; } }
+
+/* Pages (Payments, Mandate). */
+.ph-page { display: flex; flex-direction: column; min-height: 100%; padding-bottom: 24px; }
+.ph-page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding: 12px 20px 8px; }
+.ph-title-pad { padding: 0 20px; margin-top: 0; }
+.ph-pay-list { list-style: none; margin: 12px 16px 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.ph-pay {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 20px;
+  background: var(--ph-card);
+}
+.ph-pay-main { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.ph-pay-merchant { font-size: 16px; font-weight: 600; }
+.ph-pay-amount { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ph-pay-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.ph-pay-when { margin-left: auto; color: var(--ph-text-2); font-size: 12px; }
+.ph-state-chip, .ph-rail { padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 650; }
+.ph-tone-ok { background: rgba(124, 156, 255, 0.16); color: var(--ph-accent); }
+.ph-tone-wait { border: 1px solid var(--ph-accent); color: var(--ph-accent); }
+.ph-tone-muted { background: rgba(255, 255, 255, 0.06); color: var(--ph-text-2); }
+.ph-tone-bad { background: rgba(255, 255, 255, 0.1); color: var(--ph-text); text-decoration: line-through; text-decoration-thickness: 1px; }
+.ph-rail { display: inline-flex; align-items: center; gap: 5px; background: rgba(255, 255, 255, 0.06); color: var(--ph-text-2); }
+.ph-rail::before { content: ""; width: 7px; height: 7px; border-radius: 50%; }
+.ph-rail-tbc::before { background: var(--ph-accent); }
+.ph-rail-solana::before { background: var(--ph-accent-soft); }
+
+.ph-live-note { margin: 4px 20px 0; color: var(--ph-text-2); font-size: 13px; }
+.ph-live-note .ph-src { margin: 0 4px 0 0; }
+.ph-dl { margin: 12px 16px 0; padding: 4px 0; border-radius: 20px; background: var(--ph-surface); }
+.ph-dl-row { display: flex; justify-content: space-between; gap: 16px; padding: 12px 16px; }
+.ph-dl-row + .ph-dl-row { border-top: 1px solid var(--ph-line); }
+.ph-dl dt { color: var(--ph-text-2); font-size: 14px; }
+.ph-dl dd { margin: 0; font-size: 14px; font-weight: 600; text-align: right; overflow-wrap: anywhere; }

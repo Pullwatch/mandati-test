@@ -4,7 +4,9 @@ import type { ReactNode } from "react";
 import type { FeatureId } from "./features.ts";
 import { FEATURE_NAMES } from "./features.ts";
 import { GlyphIcon } from "./icons.tsx";
-import { DEMO, RAIL_NAMES, STATUS_LABELS, formatGel, maskedAccount, railShares, remainingTetri, spentTetri } from "./demoData.ts";
+import { DEMO, RAIL_NAMES, formatGel, railShares, spentTetri } from "./demoData.ts";
+import { WalletCard } from "./WalletCard.tsx";
+import type { WalletState } from "./WalletCard.tsx";
 
 const noop = () => {};
 
@@ -16,11 +18,15 @@ function Deco({ label, className, children }: { label: string; className: string
   );
 }
 
-export function HomeScreen({ onOpen }: { onOpen: (feature: FeatureId) => void }) {
-  const remaining = remainingTetri();
-  const budget = DEMO.mandate.budgetTetri;
-  const leftPct = Math.max(0, Math.min(100, (remaining / budget) * 100));
-  const status = STATUS_LABELS[DEMO.mandate.status];
+export function HomeScreen({
+  wallet,
+  onOpen,
+  onRetryWallet,
+}: {
+  wallet: WalletState;
+  onOpen: (feature: FeatureId) => void;
+  onRetryWallet: () => void;
+}) {
   const shares = railShares();
 
   return (
@@ -42,41 +48,19 @@ export function HomeScreen({ onOpen }: { onOpen: (feature: FeatureId) => void })
       </header>
       <h1 id="ph-home-title" className="ph-sr">Home</h1>
       <p className="ph-brand ph-brand-home">
-        Demo Bank <span className="ph-concept">Concept demo</span> <span className="ph-mock">Demo data</span>
+        Demo Bank <span className="ph-concept">Concept demo</span>
       </p>
 
-      <button
-        type="button"
-        className="ph-card ph-wallet"
-        aria-label={`Mandate wallet, ${DEMO.owner.name}: ${formatGel(remaining)} left of ${formatGel(budget)}, ${status}, ${maskedAccount()}`}
-        onClick={() => onOpen("mandate")}
-      >
-        <span className="ph-wallet-top" aria-hidden="true">
-          <span className="ph-card-kicker">Mandate wallet</span>
-          <span className={`ph-chip ph-chip-${DEMO.mandate.status}`}>{status}</span>
-        </span>
-        <span className="ph-wallet-owner" aria-hidden="true">{DEMO.owner.name}</span>
-        <span className="ph-wallet-amount" aria-hidden="true">
-          {formatGel(remaining)}
-          <span className="ph-wallet-of"> of {formatGel(budget)}</span>
-        </span>
-        <span className="ph-meter" aria-hidden="true">
-          <span style={{ width: `${leftPct}%` }} />
-        </span>
-        <span className="ph-wallet-foot" aria-hidden="true">
-          <span>{maskedAccount()}</span>
-          <span>Approval above {formatGel(DEMO.mandate.stepUpTetri)}</span>
-        </span>
-      </button>
+      <WalletCard wallet={wallet} onOpen={() => onOpen("mandate")} onRetry={onRetryWallet} />
 
       <div className="ph-pair">
         <button
           type="button"
           className="ph-card ph-half"
-          aria-label={`Spending: ${formatGel(spentTetri())}. ${shares.map((s) => `${RAIL_NAMES[s.rail]} ${formatGel(s.tetri)}`).join(", ")}`}
+          aria-label={`Spending: ${formatGel(spentTetri())}. ${shares.map((s) => `${RAIL_NAMES[s.rail]} ${formatGel(s.tetri)}`).join(", ")}. Demo data`}
           onClick={() => onOpen("payments")}
         >
-          <span className="ph-card-kicker" aria-hidden="true">Spending</span>
+          <span className="ph-card-kicker" aria-hidden="true">Spending <span className="ph-src ph-src-demo">Demo</span></span>
           <span className="ph-half-amount" aria-hidden="true">{formatGel(spentTetri())}</span>
           <span className="ph-segments" aria-hidden="true">
             {shares.map((s) => (
@@ -95,10 +79,10 @@ export function HomeScreen({ onOpen }: { onOpen: (feature: FeatureId) => void })
         <button
           type="button"
           className="ph-card ph-half"
-          aria-label={`Rails: ${DEMO.rails.map((r) => `${r.name} ${r.on ? "on" : "off"}`).join(", ")}`}
+          aria-label={`Rails: ${DEMO.rails.map((r) => `${r.name} ${r.on ? "on" : "off"}`).join(", ")}. Demo data`}
           onClick={() => onOpen("vault")}
         >
-          <span className="ph-card-kicker" aria-hidden="true">Rails</span>
+          <span className="ph-card-kicker" aria-hidden="true">Rails <span className="ph-src ph-src-demo">Demo</span></span>
           <span className="ph-rail-chips" aria-hidden="true">
             {DEMO.rails.map((r) => (
               <span key={r.id} className={`ph-rail-chip${r.on ? " is-on" : ""}`}>

@@ -5,8 +5,8 @@ export const FEATURE_IDS = ["mandate", "payments", "approvals", "vault", "audit"
 export type FeatureId = (typeof FEATURE_IDS)[number];
 
 export const FEATURES: Readonly<Record<FeatureId, FeatureStatus>> = Object.freeze({
-  mandate: "under_development",
-  payments: "under_development",
+  mandate: "ready", // wallet card + Mandate screen: GET /mandates/:id
+  payments: "ready", // Payments tab: GET /orders?mandateId=
   approvals: "under_development",
   vault: "under_development",
   audit: "under_development",

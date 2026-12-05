@@ -22,6 +22,8 @@
 
 - phone step 4: Home layout with static MOCK data (demoData.ts, labelled "Demo data"): decoration header (avatar, search, bell, scan), Mandate wallet card (Nino, 166.80 of 250.00 GEL, Active, masked demo account), Spending (per-rail segments) + Rails cards, tiles (Approvals, Vault, Audit, Demo panel), Shop with agent, Revoke mandate. Every card opens its feature (Under development). 29 phone tests; checked in headless Chrome at phone and desktop size.
 
+- phone step 5: wallet card + Mandate screen live from GET /mandates/:id, Payments tab live from GET /orders?mandateId= (merchant, amount, state, rail chip; loading/error/retry/empty/no-mandate). Uses K2's lib/api.ts client and lib/session.ts read-only (no edits). Mandate id: ?mandate=mnd_... else the wallet app's live session. FEATURES mandate + payments = ready (verified live 2026-12-06 against gateway on mnd_eq9mags4kh9bf9gsghdn: 3 tbc orders + 1 solana devnet capture). Spending/Rails cards still static demo, labelled. 42 phone tests (mocked HTTP + render states).
+
 ## Next
 - H10 with K2: agent pays through POST /payments/authorize only; shapes unchanged.
 - Open question (product): revoking a mandate does not release TBC holds already placed (pharmacy hold stayed "held"). tbc-sim has POST /holds/:id/release; decide whether revoke should release un-captured holds.
@@ -33,5 +35,6 @@
 - Nothing.
 
 ## Needed from the other side
+- Product note: Gateway GET /orders?mandateId=<unknown> answers [] (not 404), so the phone shows "No payments yet" for an unknown mandate; the wallet card shows the 404 correctly.
 - koiafk: apps/web/next-env.d.ts flips between .next/types and .next/dev/types on every build/dev run; please gitignore it. Optional: widen the web test glob so app/control/phone/*.test.ts runs in pnpm test.
 - koiafk: review docs/API.md sections TBC sim, Agent, Merchants and the RailEvent shape; confirm or edit, then log in DECISIONS.md.
